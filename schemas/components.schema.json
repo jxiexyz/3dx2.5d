@@ -1,0 +1,148 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 240
+          },
+          "materials": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "minProperties": 1,
+            "maxProperties": 20
+          },
+          "parts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 48,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+                },
+                "kind": {
+                  "enum": [
+                    "polygon",
+                    "line",
+                    "box"
+                  ]
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -8,
+                      "maximum": 8
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "minItems": 2,
+                  "maxItems": 42
+                },
+                "stroke": {
+                  "type": "number",
+                  "minimum": 0.006,
+                  "maximum": 0.16
+                },
+                "anchor": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "material": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "points",
+                "material"
+              ]
+            }
+          },
+          "sockets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+                },
+                "part": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+                },
+                "at": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "id",
+                "part",
+                "at"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "materials",
+          "parts"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "components"
+  ]
+}

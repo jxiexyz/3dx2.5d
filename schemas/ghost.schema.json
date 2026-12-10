@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "ghosts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 58
+          },
+          "role": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 240
+          },
+          "preset": {
+            "enum": [
+              "pocong",
+              "rambut_panjang"
+            ]
+          },
+          "height": {
+            "type": "number",
+            "minimum": 1.05,
+            "maximum": 2.1
+          },
+          "build": {
+            "type": "number",
+            "minimum": 0.7,
+            "maximum": 1.2
+          },
+          "motion": {
+            "enum": [
+              "still",
+              "hop",
+              "drift"
+            ]
+          },
+          "lift_m": {
+            "type": "number",
+            "minimum": 0.08,
+            "maximum": 0.42
+          },
+          "face": {
+            "type": "object",
+            "properties": {
+              "eyes": {
+                "enum": [
+                  "sunken",
+                  "milky",
+                  "veiled"
+                ]
+              },
+              "brows": {
+                "enum": [
+                  "level",
+                  "pinched",
+                  "absent"
+                ]
+              },
+              "jaw": {
+                "enum": [
+                  "oval",
+                  "angular",
+                  "long"
+                ]
+              },
+              "mouth": {
+                "enum": [
+                  "sealed",
+                  "hollow",
+                  "downturned"
+                ]
+              },
+              "cover": {
+                "enum": [
+                  "open",
+                  "half",
+                  "narrow"
+                ]
+              },
+              "hollows": {
+                "type": "number",
+                "minimum": 0.2,
+                "maximum": 0.85
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "colors": {
+            "type": "object",
+            "properties": {
+              "skin": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "shirt": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "bottom": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "hair_color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "accent": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "preset"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 8
+    }
+  },
+  "required": [
+    "schema_version",
+    "ghosts"
+  ],
+  "additionalProperties": false
+}

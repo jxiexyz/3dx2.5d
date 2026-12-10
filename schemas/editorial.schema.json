@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 360
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 360
+    },
+    "stakes": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 360
+    },
+    "question": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 360
+    },
+    "ending_image": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 360
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{1,30}$"
+      },
+      "minItems": 1,
+      "maxItems": 12,
+      "uniqueItems": true
+    },
+    "beats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+          },
+          "stage": {
+            "enum": [
+              "setup",
+              "hook",
+              "escalation",
+              "payoff",
+              "aftermath"
+            ]
+          },
+          "intent": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 360
+          },
+          "change": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 360
+          },
+          "because": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "line": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "enum": [
+                  "narration",
+                  "dialogue",
+                  "silent"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 360
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "additionalProperties": false
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "shot": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+              },
+              "time": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30
+              },
+              "hold": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "prop",
+                      "actor",
+                      "world"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+                  },
+                  "part": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+                  },
+                  "activity": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "must_read": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 360
+              },
+              "min_size": {
+                "type": "number",
+                "minimum": 0.015,
+                "maximum": 0.66
+              }
+            },
+            "required": [
+              "shot",
+              "time",
+              "target",
+              "must_read"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "intent",
+          "change",
+          "because",
+          "line",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 3,
+      "maxItems": 28
+    }
+  },
+  "required": [
+    "schema_version",
+    "title",
+    "goal",
+    "stakes",
+    "question",
+    "ending_image",
+    "tags",
+    "beats"
+  ],
+  "additionalProperties": false
+}

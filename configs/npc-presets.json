@@ -1,0 +1,25 @@
+{
+  "stages": {
+    "remaja": {"height": 1.52, "range": [1.31, 1.89], "portrait_age": "teen"},
+    "dewasa": {"height": 1.65, "range": [1.34, 2.05], "portrait_age": "adult"},
+    "sepuh": {"height": 1.58, "range": [1.32, 1.93], "portrait_age": "older"}
+  },
+  "builds": {
+    "ringan": 0.86,
+    "sedang": 1.0,
+    "kokoh": 1.13
+  },
+  "complexions": {
+    "hangat_terang": "#c89674",
+    "sawo_hangat": "#ad7857",
+    "cokelat_dalam": "#80583f",
+    "netral_sedang": "#a57962"
+  },
+  "outfits": {
+    "harian": {"shirt":"#6e867a","bottom":"#5d575c","shoe":"#4a3a39","garment":"trousers","pattern":"plain"},
+    "kerja_luar": {"shirt":"#817b55","bottom":"#525c60","shoe":"#423d39","garment":"trousers","pattern":"plain"},
+    "jaga_warung": {"shirt":"#996f63","bottom":"#6f675b","shoe":"#4b4039","garment":"trousers","pattern":"dots"},
+    "tamu": {"shirt":"#86798d","bottom":"#5e5b6b","shoe":"#4d3f46","garment":"trousers","pattern":"weave"}
+  },
+  "hair_colors": {"arang":"#342f2e","cokelat":"#4a3a34","uban_campur":"#655c55","abu":"#8b8077"}
+}

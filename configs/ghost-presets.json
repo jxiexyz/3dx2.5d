@@ -1,0 +1,20 @@
+{
+  "pocong": {
+    "height": 1.73, "build": 0.94,
+    "skin": "#a9aa94", "shirt": "#c2b6a1", "bottom": "#776e62", "hair_color": "#3d3a3d",
+    "ghost": {
+      "form": "bound_shroud", "motion": "hop", "lift_m": 0.16,
+      "eyes": "sunken", "brows": "pinched", "jaw": "angular",
+      "mouth": "sealed", "cover": "open", "hollows": 0.64, "accent": "#8e694b"
+    }
+  },
+  "rambut_panjang": {
+    "height": 1.64, "build": 0.87,
+    "skin": "#b6adb2", "shirt": "#9b919f", "bottom": "#514853", "hair_color": "#291f2c",
+    "ghost": {
+      "form": "loose_veil", "motion": "drift", "lift_m": 0.24,
+      "eyes": "milky", "brows": "absent", "jaw": "long",
+      "mouth": "downturned", "cover": "half", "hollows": 0.51, "accent": "#aaa498"
+    }
+  }
+}

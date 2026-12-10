@@ -1,0 +1,31 @@
+{
+  "room": {
+    "living": {
+      "modest": ["woven_mat", "reed_basket", "cloth_peg"],
+      "ordinary": ["woven_mat", "low_shelf", "cloth_peg"],
+      "refined": ["bound_mat", "paneled_chest", "picture_rail"]
+    },
+    "work": {
+      "modest": ["reed_basket", "vessel_shelf"],
+      "ordinary": ["low_shelf", "vessel_shelf", "cloth_peg"],
+      "refined": ["paneled_chest", "glazed_shelf", "cloth_peg"]
+    },
+    "sleep": {
+      "modest": ["reed_basket", "cloth_peg"],
+      "ordinary": ["woven_mat", "cloth_peg", "low_shelf"],
+      "refined": ["bound_mat", "paneled_chest", "cloth_peg"]
+    }
+  },
+  "porch": {
+    "entry": {
+      "modest": ["water_jar", "reed_tray"],
+      "ordinary": ["porch_plant", "reed_tray"],
+      "refined": ["glazed_planter", "slat_screen"]
+    }
+  },
+  "forest": {
+    "bamboo": ["fern", "bamboo_litter", "lichen_stone"],
+    "humid": ["fern", "fallen_log", "lichen_stone"],
+    "dry": ["leaf_litter", "fallen_log", "dry_stones"]
+  }
+}

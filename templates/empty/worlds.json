@@ -1,0 +1,60 @@
+[
+  {
+    "id": "jalan",
+    "fields": [
+      {
+        "id": "petak",
+        "bounds": [
+          [
+            1.0,
+            -2.0
+          ],
+          [
+            17.0,
+            24.0
+          ]
+        ]
+      }
+    ],
+    "paths": [
+      {
+        "id": "pematang",
+        "points": [
+          [
+            0,
+            -8
+          ],
+          [
+            0,
+            17
+          ]
+        ],
+        "width": 1.2
+      }
+    ],
+    "objects": [
+      {
+        "id": "rumpun",
+        "kind": "bamboo",
+        "at": [
+          -3.0,
+          13.0
+        ],
+        "height": 6.3
+      },
+      {
+        "id": "rumah",
+        "kind": "house",
+        "at": [
+          5.0,
+          22.0
+        ],
+        "dimensions": [
+          3.5,
+          2.6,
+          2.45
+        ]
+      }
+    ]
+  }
+]

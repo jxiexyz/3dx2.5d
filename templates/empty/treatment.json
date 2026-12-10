@@ -1,0 +1,32 @@
+{
+  "shots": [
+    {
+      "id": "place",
+      "name": "Opening location",
+      "world": "jalan",
+      "type": "establish",
+      "duration": 2.0,
+      "beat": "Establish the direction of the path before introducing the characters.",
+      "actors": [],
+      "camera": [
+        {
+          "t": 0,
+          "eye": [
+            -2,
+            1.85,
+            -5
+          ],
+          "look": [
+            0,
+            0.73,
+            13
+          ],
+          "lens": 0.58,
+          "anchor": 0.47,
+          "ease": "linear"
+        }
+      ]
+    }
+  ],
+  "audio": []
+}

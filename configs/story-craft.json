@@ -1,0 +1,54 @@
+{
+  "duration_guides": [
+    {"max_seconds":30,"note":"One question, a decisive choice, an image that changes meaning. Plan measured space for reaction or silence."},
+    {"max_seconds":60,"note":"Make the promise legible early; push one complication to an earned consequence. One secondary question only if earned."},
+    {"max_seconds":90,"note":"Give the viewer one change of interpretation or a decision with a real cost; leave room for its result."},
+    {"max_seconds":180,"note":"Give setup and response separate breathing space. Build a stronger second complication, not a repeated scare."},
+    {"max_seconds":300,"note":"Allow a relationship or contrast beat; track what changes between sequences as well as within scenes."},
+    {"max_seconds":600,"note":"Track multiple carefully linked threads and reveal intervals. Keep aftermath proportional to the cost."},
+    {"max_seconds":1800,"note":"Plan linked sequences or episodes, each with a real local change; mark deliberately open questions and bookend the central promise."}
+  ],
+  "genres": {
+    "horror":{"structures":["escalating_threat","slow_burn","investigation"],"hooks":["anomaly","contradiction","sound","foreshadow"],"review":"Normal life and one wrong detail first. Let denial change to suspicion and confirmation. Keep the consequence readable after the reveal. Avoid unexplained rules or repeated shock cuts."},
+    "mystery":{"structures":["investigation","nonlinear","parallel"],"hooks":["mystery","curiosity","question","contradiction"],"review":"Write the true chronology first, then control when the audience learns each piece. The answer should reframe earlier evidence, not arrive as a convenience."},
+    "drama":{"structures":["three_act","story_circle","setup_conflict_resolution"],"hooks":["emotion","conflict","visual","dialogue"],"review":"Let ordinary behavior carry what characters cannot tell one another. Track the visible cost of a new choice or changed relationship."},
+    "comedy":{"structures":["setup_conflict_resolution","three_act","circular"],"hooks":["contradiction","dialogue","visual","in_medias_res"],"review":"Make the expectation and status relationship clear; a reaction can sell the reversal better than another punch line."},
+    "adventure":{"structures":["three_act","hero_journey","parallel"],"hooks":["danger","in_medias_res","conflict","visual"],"review":"Map choice and physical geography before action. Make each obstacle change the plan, not simply delay it."},
+    "documentary":{"structures":["investigation","parallel","circular"],"hooks":["question","curiosity","visual","cold_open"],"review":"Separate what was observed, reconstructed or inferred. Maintain scope and voice; runtime does not verify facts."},
+    "hybrid":{"structures":["three_act","parallel","open"],"hooks":["emotion","mystery","contradiction","visual"],"review":"Name the central promise to the viewer. Use genre shifts to change expectation without abandoning the story."}
+  },
+  "structures": {
+    "three_act":"Plant the tension, complicate the choice, then show its consequence.",
+    "five_act":"Useful when a reversal, fall and aftermath each need real space.",
+    "setup_conflict_resolution":"Efficient for a single collision or moment of repair.",
+    "hero_journey":"Use only the phases this story earns; do not import archetypes mechanically.",
+    "story_circle":"Check what is sought, what it costs and who returns changed.",
+    "investigation":"Distinguish discovery, interpretation and proof.",
+    "escalating_threat":"Each threshold changes what it costs to wait or act.",
+    "slow_burn":"Allow observation and denial, but give each pause a reason to exist.",
+    "nonlinear":"Keep event order coherent even when screen order withholds facts.",
+    "flashback":"Enter with a trigger and leave with new meaning; do not repeat exposition.",
+    "reverse":"Write effects first in the cut, then prove causes in the event ledger.",
+    "circular":"Repeat a visual setup with a changed meaning, not a replay.",
+    "parallel":"Each thread should independently move; cuts should connect or contrast choices.",
+    "unreliable":"Separate what the speaker believes, says, and what the film supports.",
+    "twist":"The new explanation should make earlier clues more legible in hindsight.",
+    "open":"A coherent consequence with explicitly bounded uncertainty, not an unfinished answer."
+  },
+  "hooks": {
+    "mystery":"One observed detail with at least two plausible readings.",
+    "curiosity":"Show the missing piece without hiding basic comprehension.",
+    "conflict":"Start with incompatible intentions, not a version of the same opinion.",
+    "emotion":"Open with a vulnerable decision or relationship, not generic sadness.",
+    "anomaly":"Put one wrong detail inside recognizably ordinary behavior.",
+    "danger":"Make a specific cost visible; don't assume danger is the only source of stakes.",
+    "question":"Make the question intrinsic to the event; don't read a teaser line to camera.",
+    "contradiction":"Let two facts visibly fail to agree, then earn the answer.",
+    "cold_open":"Enter a moment that belongs to the story's actual promise.",
+    "in_medias_res":"Start during the situation and fill only missing facts needed to understand it.",
+    "foreshadow":"Plant a small detail that will gain meaning, not an early explanation.",
+    "visual":"One clear action, absence or object can carry the promise without dialogue.",
+    "dialogue":"Start with a credible intention that uses the speaker's register.",
+    "sound":"Let a believable source or unexpected sound change the character's attention."
+  }
+}

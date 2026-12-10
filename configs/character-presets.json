@@ -1,0 +1,42 @@
+{
+  "musim_panen": {
+    "rig": "illustrated",
+    "height": 1.58,
+    "build": 0.91,
+    "face_shape": "oval",
+    "skin": "#b58b6e",
+    "shirt": "#ad8a85",
+    "bottom": "#63716a",
+    "hair": "tie",
+    "hair_color": "#3e3634",
+    "garment": "skirt",
+    "pattern": "weave"
+  },
+  "perajin_pekarangan": {
+    "rig": "illustrated",
+    "height": 1.65,
+    "build": 1.02,
+    "face_shape": "tapered",
+    "skin": "#a97c61",
+    "shirt": "#8a9780",
+    "bottom": "#6d5861",
+    "hair": "crop",
+    "hair_color": "#4c453e",
+    "garment": "trousers",
+    "pattern": "plain"
+  },
+  "penjaga_warung": {
+    "rig": "illustrated",
+    "height": 1.55,
+    "build": 1.04,
+    "face_shape": "round",
+    "skin": "#bc8b73",
+    "shirt": "#946679",
+    "bottom": "#7a6850",
+    "hair": "scarf",
+    "hair_color": "#544240",
+    "scarf_color": "#777e62",
+    "garment": "skirt",
+    "pattern": "dots"
+  }
+}

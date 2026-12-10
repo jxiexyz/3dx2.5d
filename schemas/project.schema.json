@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "renderer": {"enum": ["legacy", "threejs"], "default": "legacy"},
+    "schema_version": {
+      "const": 1
+    },
+    "width": {
+      "const": 1080
+    },
+    "height": {
+      "const": 1920
+    },
+    "fps": {
+      "enum": [
+        24,
+        30
+      ]
+    },
+    "palette": {
+      "enum": [
+        "magrib",
+        "late_dusk",
+        "rimba_night",
+        "rimba_day"
+      ]
+    },
+    "studio_gate": {
+      "const": true,
+      "deprecated": true,
+      "description": "Legacy compatibility only. Ignored by the single-filmmaker workflow."
+    },
+    "scene_start_gate": {
+      "const": true
+    },
+    "opening_gate": {
+      "const": true
+    },
+    "living_scene": {
+      "const": true
+    },
+    "script_causality": {
+      "const": true
+    },
+    "settlement_gate": {"type":"boolean","description":"Require inhabited place context and fresh visible-house proof for new Hybrid productions."},
+    "script_gate": {
+      "const": "cinematic"
+    },
+    "captions": {
+      "enum": [
+        "burn",
+        "sidecar",
+        "off"
+      ]
+    },
+    "caption_style": {
+      "enum": ["classic", "karaoke_3"],
+      "description": "New templates use up to three white words and one yellow active word; omitted legacy projects remain classic."
+    },
+    "caption_limit_cps": {
+      "type": "number",
+      "minimum": 10,
+      "maximum": 30
+    }
+  },
+  "required": [
+    "schema_version",
+    "width",
+    "height",
+    "fps",
+    "palette",
+    "captions",
+    "caption_limit_cps"
+  ],
+  "additionalProperties": false
+}

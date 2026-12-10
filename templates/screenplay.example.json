@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "brief": {
+    "title": "Yang Kiri Buat Kamu",
+    "premise": "Mira berniat singgah saja sampai ia tahu Ibunya masih menyimpan teh untuknya.",
+    "audience": "Penonton drama keseharian pendek",
+    "theme": "Perhatian tidak perlu diucapkan panjang",
+    "emotion": "Canggung menjadi hangat",
+    "setting": "Rumah bilik di pinggir kebun, sore cerah teduh.",
+    "perspective": "Mira melihat jejak perhatian dari hal kecil.",
+    "goal": "Menentukan apakah ia langsung pergi atau tinggal sebentar.",
+    "stakes": "Jika pergi, ia melewatkan waktu sederhana dengan Ibu.",
+    "duration_s": 13.0,
+    "genre": "drama",
+    "hook": "emotion",
+    "structure": [
+      "setup_conflict_resolution"
+    ],
+    "promise": "Dua cangkir mengubah makna sebuah singgah.",
+    "ending": "emotional",
+    "tags": [
+      "keluarga",
+      "subteks",
+      "keheningan"
+    ],
+    "ending_image": "Mira duduk di bangku yang masih kosong tadi."
+  },
+  "narration": {
+    "mode": "none"
+  },
+  "characters": [
+    {
+      "id": "mira",
+      "identity": "Anak yang singgah di rumah ibunya.",
+      "background": "Sering datang telat; kali ini ia kira rumah sudah sepi.",
+      "trait": "Cepat menutup canggung dengan urusan lain.",
+      "want": "Pulang sebentar.",
+      "fear": "Membuat Ibu terpaksa menunggu.",
+      "vulnerability": "Ia jarang meminta waktu lebih lama secara langsung.",
+      "conflict": "Jadwal pribadi melawan keinginan untuk ditemani.",
+      "voice": "Santai: aku, udah; tidak ngotot melucu.",
+      "arc": "Dari berdiri siap pergi menjadi benar-benar duduk.",
+      "relationships": [
+        {
+          "with": "ibu",
+          "dynamic": "Saling perhatian tetapi jarang disebut terang-terangan."
+        }
+      ]
+    },
+    {
+      "id": "ibu",
+      "identity": "Ibu yang masih menghangatkan satu cangkir.",
+      "background": "Ia sengaja menaruh cangkir Mira di sisi kiri.",
+      "trait": "Menunjukkan sayang dengan pekerjaan sehari-hari.",
+      "want": "Mira bisa minum hangat.",
+      "fear": "Mira merasa disuruh.",
+      "vulnerability": "Tidak minta anak untuk lama-lama.",
+      "conflict": "Ingin mengajak bicara tanpa memaksakan pertemuan.",
+      "voice": "Pendek dan seperti di rumah: buat kamu, masih anget.",
+      "arc": "Dia tetap tenang; Mira yang memahami undangannya.",
+      "relationships": [
+        {
+          "with": "mira",
+          "dynamic": "Menunggu tanpa menagih alasan."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "ibu_menunggu",
+      "kind": "central",
+      "question": "Apakah Ibu masih menunggu Mira?",
+      "ending": "answer"
+    }
+  ],
+  "facts": [
+    {
+      "id": "teh_disimpan",
+      "statement": "Cangkir kiri disiapkan Ibu untuk Mira.",
+      "known_to": [
+        "ibu"
+      ],
+      "audience": false
+    }
+  ],
+  "states": [
+    {
+      "id": "niat_mira",
+      "kind": "choice",
+      "initial": "singgah"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "bilik_sore",
+      "world": "bilik_teh",
+      "clock": 30,
+      "time_of_day": "Sore selepas kebun",
+      "cast": [
+        "mira",
+        "ibu"
+      ],
+      "objective": "Singgah tanpa membuat Ibu menunggu lagi.",
+      "conflict": "Ingin cepat pergi tetapi disambut perhatian yang tidak ia duga.",
+      "emotion": "Berjarak, lalu tenang.",
+      "entry_cut": "hard",
+      "beats": [
+        {
+          "id": "sampai_sore",
+          "at": 0,
+          "because": [],
+          "action": "Bangunan dan jendela menegaskan ruang sebelum close-up.",
+          "change": "Penonton tahu dari mana Mira pulang.",
+          "channel": "environment"
+        },
+        {
+          "id": "cangkir_lebih",
+          "at": 4,
+          "because": [
+            "sampai_sore"
+          ],
+          "action": "Cangkir yang berbeda diletakkan dekat satu bangku kosong.",
+          "change": "Mira tidak tahu apakah ia masih ditunggu.",
+          "channel": "image",
+          "opens": [
+            "ibu_menunggu"
+          ],
+          "set_up": [
+            "ibu_menunggu"
+          ]
+        },
+        {
+          "id": "jawaban",
+          "at": 8,
+          "because": [
+            "cangkir_lebih"
+          ],
+          "action": "Ibu menoleh dan menyebut cangkir sebelah kiri.",
+          "change": "Mira tahu cangkir itu memang disiapkan untuknya.",
+          "channel": "dialogue",
+          "reveal": [
+            "teh_disimpan"
+          ],
+          "learn": [
+            {
+              "actor": "mira",
+              "fact": "teh_disimpan",
+              "via": "told",
+              "from": "ibu"
+            }
+          ],
+          "closes": [
+            {
+              "question": "ibu_menunggu",
+              "outcome": "Ibu masih menunggu; ia menyimpan dan memanaskan lagi cangkir di kiri."
+            }
+          ]
+        },
+        {
+          "id": "duduk",
+          "at": 12,
+          "because": [
+            "jawaban"
+          ],
+          "action": "Setelah menjawab sebentar, Mira benar-benar menetap di bangku.",
+          "change": "Waktu singgah berubah menjadi waktu bersama.",
+          "channel": "body",
+          "relies_on": [
+            {
+              "actor": "mira",
+              "facts": [
+                "teh_disimpan"
+              ]
+            }
+          ],
+          "choice": "Mira memilih duduk dan tidak buru-buru.",
+          "cost": "Ia harus menunda urusan pulangnya sendiri.",
+          "state": [
+            {
+              "slot": "niat_mira",
+              "before": "singgah",
+              "after": "tinggal_sebentar"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cues": [
+    {
+      "id": "teh_untukmu",
+      "beat": "jawaban",
+      "channel": "dialogue",
+      "speaker": "ibu",
+      "listener": "mira",
+      "text": "Yang kiri buat kamu. Masih anget.",
+      "display": "caption",
+      "asserts": [
+        "teh_disimpan"
+      ],
+      "delivery": {
+        "intent": "Meminta anak tetap sebentar tanpa menyuruh langsung.",
+        "emotion": "Hangat tapi biasa",
+        "intensity": 0.28,
+        "pace": "ordinary",
+        "volume": "soft",
+        "pause_after": 0.48,
+        "emphasis": [
+          "kiri"
+        ],
+        "eyes": "Lirik Mira, bukan kamera.",
+        "subtext": "Ibu menunggu kabarnya, bukan sekadar menaruh minum.",
+        "reaction": "Mira berhenti."
+      }
+    },
+    {
+      "id": "belum_tidur",
+      "beat": "duduk",
+      "channel": "dialogue",
+      "speaker": "mira",
+      "listener": "ibu",
+      "text": "Kirain Ibu udah tidur.",
+      "display": "caption",
+      "delivery": {
+        "intent": "Mengaku semula tidak berharap bertemu.",
+        "emotion": "Lega, agak canggung",
+        "intensity": 0.31,
+        "pace": "quick",
+        "volume": "soft",
+        "hesitation": "Jawab sebentar sebelum membiarkan keheningan.",
+        "gesture": "Duduk setelah kalimat habis.",
+        "breath": "Hembus kecil setelah duduk.",
+        "emphasis": [
+          "Kirain"
+        ]
+      }
+    }
+  ]
+}

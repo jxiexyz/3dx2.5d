@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "ghosts": [
+    {
+      "id": "penjaga_sumur",
+      "name": "Penjaga Sumur",
+      "role": "Menunggu di belakang sumur; satu mata pucat baru kelihatan ketika tokoh mendekat.",
+      "preset": "rambut_panjang",
+      "height": 1.63,
+      "build": 0.96,
+      "motion": "still",
+      "face": {
+        "eyes": "milky",
+        "brows": "absent",
+        "jaw": "angular",
+        "mouth": "sealed",
+        "cover": "half",
+        "hollows": 0.68
+      },
+      "colors": {
+        "skin": "#b8ab99",
+        "shirt": "#778b81",
+        "bottom": "#4d5751",
+        "hair_color": "#292635",
+        "accent": "#c2bcac"
+      }
+    }
+  ]
+}

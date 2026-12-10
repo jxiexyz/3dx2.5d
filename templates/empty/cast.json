@@ -1,0 +1,19 @@
+[
+  {
+    "id": "sari",
+    "name": "Sari",
+    "height": 1.61,
+    "build": 0.92,
+    "skin": "#bc9073",
+    "shirt": "#aa767e",
+    "bottom": "#886672",
+    "hair_color": "#382c32",
+    "shoe": "#58483c",
+    "garment": "skirt",
+    "hair": "long",
+    "pattern": "weave",
+    "blink_offset": 66,
+    "rig": "illustrated",
+    "face_shape": "oval"
+  }
+]

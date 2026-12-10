@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "people"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "people": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name", "role", "stage", "build", "complexion", "outfit", "hair", "hair_tint", "face_shape"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,48}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 70},
+          "role": {"type": "string", "minLength": 5, "maxLength": 200},
+          "stage": {"enum": ["remaja", "dewasa", "sepuh"]},
+          "height": {"type": "number", "minimum": 1.31, "maximum": 2.05},
+          "build": {"enum": ["ringan", "sedang", "kokoh"]},
+          "build_value": {"type": "number", "minimum": 0.68, "maximum": 1.28},
+          "complexion": {"enum": ["hangat_terang", "sawo_hangat", "cokelat_dalam", "netral_sedang"]},
+          "outfit": {"enum": ["harian", "kerja_luar", "jaga_warung", "tamu"]},
+          "hair": {"enum": ["crop", "tie", "long", "scarf", "short_part", "short_wave"]},
+          "hair_tint": {"enum": ["arang", "cokelat", "uban_campur", "abu"]},
+          "face_shape": {"enum": ["oval", "round", "tapered", "square"]},
+          "brow_shape": {"enum": ["arched", "straight"]},
+          "garment": {"enum": ["skirt", "trousers", "shorts"]},
+          "pattern": {"enum": ["plain", "dots", "weave"]},
+          "wardrobe": {"$ref":"#/$defs/layered_wardrobe"},
+          "colors": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "skin": {"$ref": "#/$defs/hex"},
+              "shirt": {"$ref": "#/$defs/hex"},
+              "bottom": {"$ref": "#/$defs/hex"},
+              "shoe": {"$ref": "#/$defs/hex"},
+              "hair_color": {"$ref": "#/$defs/hex"},
+              "scarf_color": {"$ref": "#/$defs/hex"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {"layered_wardrobe": {"type":"object","additionalProperties":false,"properties":{"outer":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["vest","jacket","apron"]},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"trim":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}},"required":["kind","color"]},"headwear":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["cap","brim_hat","headwrap"]},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"trim":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}},"required":["kind","color"]}},"minProperties":1}, "hex": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}}
+}

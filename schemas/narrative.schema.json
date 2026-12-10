@@ -1,0 +1,614 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,48}$"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 680,
+      "pattern": "\\S"
+    },
+    "living_point": {
+      "type":"object", "additionalProperties":false,
+      "properties":{"shot":{"$ref":"#/$defs/id"},"t":{"type":"number","minimum":0,"maximum":720}},
+      "required":["shot","t"]
+    },
+    "event_after": {
+      "type":"array","maxItems":12,
+      "items":{
+        "type":"object","additionalProperties":false,
+        "properties":{"event":{"$ref":"#/$defs/id"},"edge":{"enum":["start","end"]}},
+        "required":["event"]
+      }
+    },
+    "observed_cause": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "beat": {"$ref": "#/$defs/id"},
+        "channel": {"enum": ["picture", "sound", "dialogue", "silence"]},
+        "cue": {"$ref": "#/$defs/id"},
+        "interrupt": {"$ref": "#/$defs/note"}
+      },
+      "required": ["beat", "channel"]
+    },
+    "optional_note": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 140,
+      "pattern": "\\S"
+    }
+  },
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "opening": {
+      "type":"object","additionalProperties":false,"required":["mode","reason"],
+      "properties":{
+        "mode":{"enum":["place_first","cold_open","motivated_pov"]},
+        "reason":{"$ref":"#/$defs/note"},"shot":{"$ref":"#/$defs/id"},
+        "evidence":{"$ref":"#/$defs/id"},
+        "place_vo":{"type":"array","maxItems":16,"uniqueItems":true,"items":{"$ref":"#/$defs/id"}},
+        "entry":{
+          "type":"object","additionalProperties":false,
+          "properties":{
+            "shot":{"$ref":"#/$defs/id"},"cue":{"$ref":"#/$defs/id"},
+            "actors":{"type":"array","minItems":1,"maxItems":8,"uniqueItems":true,"items":{"$ref":"#/$defs/id"}},
+            "activity":{"enum":["walking","ongoing"]}
+          },
+          "required":["shot","actors","activity"]
+        }
+      },
+      "oneOf":[
+        {"properties":{"mode":{"const":"place_first"}},"required":["shot"],"not":{"required":["evidence"]}},
+        {"properties":{"mode":{"enum":["cold_open","motivated_pov"]}},
+         "required":["evidence"],"not":{"anyOf":[{"required":["entry"]},{"required":["shot"]},{"required":["place_vo"]}]}}
+      ]
+    },
+    "living": {
+      "type":"object","additionalProperties":false,"required":["tracks","events","holds"],
+      "properties":{
+        "static_intent":{"$ref":"#/$defs/note"},
+        "tracks":{
+          "type":"array","maxItems":540,
+          "items":{
+            "type":"object","additionalProperties":false,
+            "properties":{
+              "id":{"$ref":"#/$defs/id"},"actor":{"$ref":"#/$defs/id"},
+              "role":{"enum":["primary","secondary"]},"lane":{"enum":["body","head","left_hand","right_hand"]},
+              "from":{"$ref":"#/$defs/living_point"},"to":{"$ref":"#/$defs/living_point"},
+              "intent":{"$ref":"#/$defs/note"},"after":{"$ref":"#/$defs/event_after"}
+            },
+            "required":["id","actor","role","lane","from","to","intent"]
+          }
+        },
+        "events":{
+          "type":"array","maxItems":540,
+          "items":{
+            "type":"object","additionalProperties":false,
+            "properties":{
+              "id":{"$ref":"#/$defs/id"},"kind":{"enum":["cue","sound","door","pickup","release","mark","touch"]},
+              "cue":{"$ref":"#/$defs/id"},"audio":{"type":"integer","minimum":0},
+              "hand":{"enum":["left","right"]},"at":{"$ref":"#/$defs/living_point"},"actor":{"$ref":"#/$defs/id"},"target":{"$ref":"#/$defs/id"},
+              "mark":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}},
+              "radius":{"type":"number","minimum":0.05,"maximum":0.27},
+              "after":{"$ref":"#/$defs/event_after"},
+              "sync":{"type":"object","additionalProperties":false,
+                "properties":{"event":{"$ref":"#/$defs/id"},"seconds":{"type":"number","minimum":0,"maximum":0.25}},
+                "required":["event","seconds"]}
+            },
+            "required":["id","kind"],
+            "oneOf":[
+              {"properties":{"kind":{"const":"cue"}},"required":["cue"]},
+              {"properties":{"kind":{"const":"sound"}},"required":["audio"]},
+              {"properties":{"kind":{"enum":["door","pickup","release"]}},"required":["at","actor","target"]},
+              {"properties":{"kind":{"const":"touch"}},"required":["at","actor","hand"]},
+              {"properties":{"kind":{"const":"mark"}},"required":["at","actor","mark"]}
+            ]
+          }
+        },
+        "holds":{
+          "type":"array","maxItems":460,
+          "items":{
+            "type":"object","additionalProperties":false,
+            "properties":{
+              "cue":{"$ref":"#/$defs/id"},"actor":{"$ref":"#/$defs/id"},
+              "reason":{"$ref":"#/$defs/note"},"at":{"$ref":"#/$defs/living_point"}
+            },
+            "required":["cue","actor","reason","at"]
+          }
+        }
+      }
+    },
+    "causality": {
+      "type": "object", "additionalProperties": false,
+      "required": ["drivers", "topics", "topic_bridges"],
+      "properties": {
+        "drivers": {
+          "type": "array", "minItems": 1, "maxItems": 540,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["beat", "routine", "why_now", "result", "presentation"],
+            "properties": {
+              "beat": {"$ref": "#/$defs/id"},
+              "actor": {"$ref": "#/$defs/id"},
+              "at_cue": {"$ref": "#/$defs/id"},
+              "routine": {"$ref": "#/$defs/note"},
+              "why_now": {"$ref": "#/$defs/note"},
+              "presentation": {"enum": ["witnessed", "withheld", "established"]},
+              "trigger": {"$ref": "#/$defs/observed_cause"},
+              "orientation": {"$ref": "#/$defs/note"},
+              "result": {"enum": ["information", "relationship", "risk", "choice", "material", "emotion"]},
+              "consequences_in": {
+                "type": "array", "uniqueItems": true, "maxItems": 14,
+                "items": {"$ref": "#/$defs/id"}
+              }
+            }
+          }
+        },
+        "topics": {
+          "type": "array", "maxItems": 460,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["cue", "thread"],
+            "properties": {
+              "cue": {"$ref": "#/$defs/id"}, "thread": {"$ref": "#/$defs/id"}
+            }
+          }
+        },
+        "topic_bridges": {
+          "type": "array", "maxItems": 460,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["from", "to", "source", "reason"],
+            "properties": {
+              "from": {"$ref": "#/$defs/id"}, "to": {"$ref": "#/$defs/id"},
+              "source": {"$ref": "#/$defs/observed_cause"},
+              "reason": {"$ref": "#/$defs/note"}
+            }
+          }
+        }
+      }
+    },
+    "ellipses": {
+      "type": "array", "maxItems": 89,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["from", "to", "elapsed_seconds", "carry", "signal", "reason"],
+        "properties": {
+          "from": {"$ref": "#/$defs/id"}, "to": {"$ref": "#/$defs/id"},
+          "elapsed_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+          "carry": {"$ref": "#/$defs/id"},
+          "signal": {"enum": ["lighting", "place"]},
+          "voice_cue": {"$ref": "#/$defs/id"},
+          "reason": {"$ref": "#/$defs/note"}
+        }
+      }
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,5}$"
+    },
+    "scenes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "experience": {
+            "$ref": "#/$defs/note"
+          },
+          "wants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "actor": {
+                  "$ref": "#/$defs/id"
+                },
+                "goal": {
+                  "$ref": "#/$defs/note"
+                }
+              },
+              "required": [
+                "actor",
+                "goal"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 24
+          },
+          "turn": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "$ref": "#/$defs/note"
+              },
+              "after": {
+                "$ref": "#/$defs/note"
+              }
+            },
+            "required": [
+              "before",
+              "after"
+            ],
+            "additionalProperties": false
+          },
+          "handoff": {
+            "$ref": "#/$defs/note"
+          },
+          "start": {
+            "type":"object","additionalProperties":false,"required":["mode","reason"],
+            "properties":{
+              "mode":{"enum":["active","encounter","stillness","place","ensemble","subjective"]},
+              "reason":{"$ref":"#/$defs/note"},
+              "work_track":{"$ref":"#/$defs/id"},
+              "approach_track":{"$ref":"#/$defs/id"},
+              "address":{"$ref":"#/$defs/id"},
+              "response_track":{"$ref":"#/$defs/id"},
+              "max_distance":{"type":"number","minimum":0.65,"maximum":3.8}
+            },
+            "oneOf":[
+              {"properties":{"mode":{"const":"encounter"}},"required":["work_track","approach_track","address"]},
+              {"properties":{"mode":{"const":"active"}},"required":["work_track"],
+                "not":{"anyOf":[{"required":["approach_track"]},{"required":["address"]},{"required":["response_track"]},{"required":["max_distance"]}]}},
+              {"properties":{"mode":{"enum":["stillness","place","ensemble","subjective"]}},
+                "not":{"anyOf":[{"required":["work_track"]},{"required":["approach_track"]},{"required":["address"]},{"required":["response_track"]},{"required":["max_distance"]}]}}
+            ]
+          },
+          "perspective": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "enum": [
+                  "observational",
+                  "limited",
+                  "omniscient",
+                  "subjective",
+                  "ensemble"
+                ]
+              },
+              "actor": {
+                "$ref": "#/$defs/id"
+              },
+              "reason": {
+                "$ref": "#/$defs/note"
+              }
+            },
+            "required": [
+              "mode",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "timeline_bridge": {
+            "$ref": "#/$defs/note"
+          },
+          "withholds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 0,
+            "maxItems": 30,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "experience",
+          "wants",
+          "turn",
+          "handoff",
+          "perspective"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 90
+    },
+    "first_experiences": {
+      "type": "array", "maxItems": 540,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "beat": {"$ref": "#/$defs/id"},
+          "source": {"enum": ["picture", "sound", "dialogue"]},
+          "cue": {"$ref": "#/$defs/id"},
+          "facts": {
+            "type": "array", "maxItems": 20, "uniqueItems": true,
+            "items": {"$ref": "#/$defs/id"}
+          },
+          "literal": {
+            "type": "array", "maxItems": 6, "uniqueItems": true,
+            "items": {"type": "string", "minLength": 4, "maxLength": 140}
+          },
+          "quiet_before": {"type": "number", "minimum": 0, "maximum": 3},
+          "hold_after": {"type": "number", "minimum": 0, "maximum": 5}
+        },
+        "required": ["beat", "source"]
+      }
+    },
+    "beats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "lead": {
+            "enum": [
+              "visual",
+              "environment",
+              "action",
+              "reaction",
+              "dialogue",
+              "offscreen_dialogue",
+              "sound",
+              "silence",
+              "narration"
+            ]
+          },
+          "reason": {
+            "$ref": "#/$defs/note"
+          },
+          "rhythm": {
+            "enum": [
+              "orientation",
+              "ordinary",
+              "discovery",
+              "uncertainty",
+              "escalation",
+              "relief",
+              "reaction",
+              "resolution",
+              "aftermath",
+              "other"
+            ]
+          },
+          "sound_facts": {
+            "type": "array", "maxItems": 20, "uniqueItems": true,
+            "items": {"$ref": "#/$defs/id"}
+          },
+          "picture_facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 0,
+            "maxItems": 30,
+            "uniqueItems": true
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 0,
+            "maxItems": 30,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "lead",
+          "reason",
+          "rhythm"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 540
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "placement": {
+            "enum": [
+              "onscreen",
+              "offscreen",
+              "narrator",
+              "bridged", "over_cut"
+            ]
+          },
+          "purpose": {
+            "enum": [
+              "request",
+              "refuse",
+              "deflect",
+              "connect",
+              "conflict",
+              "reassure",
+              "other_dialogue",
+              "context",
+              "memory",
+              "experience",
+              "interiority",
+              "reflection",
+              "transition",
+              "unseen_information"
+            ]
+          },
+          "adds": {
+            "$ref": "#/$defs/note"
+          },
+          "repeat_reason": {
+            "$ref": "#/$defs/note"
+          },
+          "pronunciation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "word": {
+                  "$ref": "#/$defs/optional_note"
+                },
+                "guide": {
+                  "$ref": "#/$defs/optional_note"
+                }
+              },
+              "required": [
+                "word",
+                "guide"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "id",
+          "placement",
+          "purpose",
+          "adds"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 460
+    },
+    "voices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "speaker": {
+            "$ref": "#/$defs/id"
+          },
+          "identity": {
+            "$ref": "#/$defs/note"
+          },
+          "register": {
+            "$ref": "#/$defs/note"
+          },
+          "context": {
+            "$ref": "#/$defs/note"
+          }
+        },
+        "required": [
+          "speaker",
+          "identity",
+          "register"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 25
+    },
+    "apparitions": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actor",
+          "reason"
+        ],
+        "properties": {
+          "actor": {
+            "$ref": "#/$defs/id"
+          },
+          "climax": {
+            "$ref": "#/$defs/id"
+          },
+          "reason": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    },
+    "guards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "$ref": "#/$defs/id"
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "actor",
+                  "prop"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "when": {
+            "enum": [
+              "hold_to_reveal",
+              "early"
+            ]
+          },
+          "reason": {
+            "$ref": "#/$defs/note"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "beat": {
+                  "$ref": "#/$defs/id"
+                },
+                "reason": {
+                  "$ref": "#/$defs/note"
+                }
+              },
+              "required": [
+                "beat",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "fact",
+          "target",
+          "when",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 80
+    }
+  },
+  "required": [
+    "schema_version",
+    "language",
+    "scenes",
+    "beats",
+    "lines",
+    "voices"
+  ],
+  "additionalProperties": false
+}
