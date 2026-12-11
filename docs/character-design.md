@@ -1,5 +1,7 @@
 # Design a Kampung Senja character
 
+For a new illustrated production choose [Manhwa V8](manhwa-v8.md). Existing authored character versions retain their earlier art.
+
 Start with role and scale. To distinguish two people in one wide, choose at least two distance-readable cues such as hair silhouette, clothing cut or a color accent. Do not rely on tiny motifs. Keep skin, clothing and hair colors consistent across all views.
 
 | `cast.json` field | Rendered behavior |

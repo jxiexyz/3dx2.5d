@@ -122,7 +122,8 @@ class Cover:
         if self.shelf and (not place.contains(self.shelf,p) or _edge_distance(p,self.shelf)<r-1.e-8):return False
         if self.landform:
             m=self.landform
-            if m.water and (m.wet(p) or m.water.shore(p)<r+.13):return False
+            if m.wet(p) or (m.water and m.water.shore(p)<r+.13):return False
+            if any(_edge_distance(p,q)<r+.10 for q in m.extra_water):return False
             if m.terrain and any(not m.terrain.includes(q) for q in (
                     (p[0]-r,p[1]-r),(p[0]+r,p[1]+r))):return False
             if m.bridge:

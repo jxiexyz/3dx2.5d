@@ -7,7 +7,7 @@ import math
 import numpy as np
 from PIL import Image
 
-from . import character_art, facing, motion
+from . import character_art, character_v3, facing, motion
 
 
 def png(image):
@@ -49,6 +49,31 @@ def layer_depth(camera,nodes,shape,box,front):
     return result
 
 
+def v8_depth(camera,pose,shape,box):
+    """Assign the V8 artwork to real projected depth for physical occlusion."""
+    y,x=np.ogrid[box[1]+.5:box[1]+shape[0]+.5,box[0]+.5:box[0]+shape[1]+.5]
+    nearest=np.full(shape,np.inf,np.float32)
+    zmap=np.full(shape,camera.depth(pose['hip']),np.float32)
+    h=pose['height']
+    chain=[([pose['head']],.092,.033),([pose['head'],pose['chest']],.065,.021),
+           ([pose['chest'],pose['hip']],.105,.024)]
+    for i in range(2):
+        chain+= [([pose[k][i] for k in ('shoulders','elbows','hands')],.048,.012),
+                 ([pose[k][i] for k in ('hips','knees','feet')],.061,.013)]
+    for nodes, width, front in chain:
+        for a,b in (zip(nodes,nodes[1:]) if len(nodes)>1 else [(nodes[0],nodes[0])]):
+            ax,ay=camera.point(a);bx,by=camera.point(b)
+            dep,back=camera.depth(a),camera.depth(b)
+            dx,dy=bx-ax,by-ay
+            t=np.clip(((x-ax)*dx+(y-ay)*dy)/max(1.e-5,dx*dx+dy*dy),0.,1.)
+            w=max(1.,camera.pixels(a)*h*width)
+            d=((x-ax-t*dx)**2+(y-ay-t*dy)**2)/w**2
+            sel=d<nearest
+            nearest[sel]=d[sel]
+            zmap[sel]=1./((1-t[sel])/dep+t[sel]/back)-front*h
+    return zmap
+
+
 def build_layers(camera, rendered):
     box,layers,pose=rendered
     w,h=box[2]-box[0],box[3]-box[1]
@@ -57,7 +82,8 @@ def build_layers(camera, rendered):
     for stamp,nodes,front in layers:
         alpha=stamp.getchannel('A')
         if not alpha.getbbox():continue
-        probe=layer_depth(camera,nodes,(h,w),box,front)
+        probe=(v8_depth(camera,pose,(h,w),box) if pose.get("_v8") and front==0. else
+               layer_depth(camera,nodes,(h,w),box,front))
         visible=np.asarray(alpha)>25
         depth[visible]=probe[visible]
         rgba=Image.alpha_composite(rgba,stamp)
@@ -110,7 +136,7 @@ def practical_tint(art, depths, c, box, pose, lamps):
     art[:,:,:3]+=weight*(1-art[:,:,:3])*np.array([.21,.115,.04],np.float32)
 
 
-def draw_hybrid(world,design,actor,c,p,t,mouth=None,contacts=None,lamps=()):
+def draw_hybrid(world,design,actor,c,p,t,mouth=None,contacts=None,lamps=(), *, elapsed=None, wind=None):
     # Legacy-only casts keep their clean design values, via the same modern
     # painted rig (not the old mesh prototype). An explicitly illustrated
     # episode never replaces its body with a 3-D template.
@@ -121,7 +147,9 @@ def draw_hybrid(world,design,actor,c,p,t,mouth=None,contacts=None,lamps=()):
         hint=facing.viewer(c,motion.sample(actor['path'],t,'at'))-facing.LABELS[event['face']]
         actor={**actor,"heading":hint}
     q,_,_=character_art.joints(world,design,actor,t,c)
-    if anchored:
+    if character_v3.modern(design):
+        labels=(((q['view'],1.),(q['head_view'],1.)),)
+    elif anchored:
         labels=product(view_mix(q['body_angle']),view_mix(q['head_angle']))
     else:
         s=motion.action_at(actor,t)['face']
@@ -134,7 +162,7 @@ def draw_hybrid(world,design,actor,c,p,t,mouth=None,contacts=None,lamps=()):
         weight=u*v
         if weight<.001:continue
         samples=character_art.draw(Size(),c,p,world,design,actor,t,mouth,contacts,
-                                   layers=True,views=(body,head))
+                                   layers=True,views=(body,head),elapsed=elapsed,wind=wind)
         if samples is None:continue
         rgba,z=build_layers(c,samples); box,_,pose=samples
         alpha=rgba[:,:,3]*weight

@@ -136,7 +136,7 @@ def zoom_audits(project,cast,worlds,treat):
         clock+=round(s['duration']*fps)/fps
     return warns,data
 
-def write_report(ep,plan,warnings,reviewed=False,dressing=None,dialogue=None,zooms=None,povs=None,directions=None,screenplay=None,settings=None,continuity=None,coverage=None,caption_timing=None,narrative_edit=None,sound_direction=None,set_direction=None,settlement=None,routes=None,takes=None,crowds=None,set_activity=None):
+def write_report(ep,plan,warnings,reviewed=False,dressing=None,dialogue=None,zooms=None,povs=None,directions=None,screenplay=None,settings=None,continuity=None,coverage=None,caption_timing=None,narrative_edit=None,sound_direction=None,set_direction=None,settlement=None,routes=None,takes=None,crowds=None,set_activity=None,depth_focus=None):
     report=dict(schema_version=1,source_hash=plan['source_hash'],frames=plan['frames'],
           warnings=warnings,manual_approval=reviewed,limitations="Samples check coordinates/continuity, not semantics, occlusion, lip sync or visual taste.")
     if settings:report['settings']=settings
@@ -156,6 +156,7 @@ def write_report(ep,plan,warnings,reviewed=False,dressing=None,dialogue=None,zoo
     if takes:report['takes']=takes
     if crowds:report['crowds']=crowds
     if sound_direction:report['sound_direction']=sound_direction
+    if depth_focus:report['depth_focus']=depth_focus
     if dialogue:
         report['dialogue']=dialogue
         report['limitations']+=' Dialogue checks do not infer phonemes or certify synchronization.'
@@ -165,6 +166,12 @@ def write_report(ep,plan,warnings,reviewed=False,dressing=None,dialogue=None,zoo
          "Watch the decoded export. Check eyelines, pointing, named props, spatial shape, foot placement, portrait edges and imported sound.",
          "Automated review cannot determine who or what a viewer recognizes.",""]
     out.extend(f"- {w['shot']} · {w['code']}: {w['message']}" for w in warnings)
+    if depth_focus:
+        out.extend(['','## Lens focus (not camera motion)'])
+        for row in depth_focus:
+            out.append(f"- {row['shot']}: {row['profile']}; {row['auto'] or 'manual'}; inspect foreground edge and held subject at phone size.")
+            for cue in row['racks']:
+                out.append(f"  - {cue['at']:.2f}s → {cue['target'].get('id',cue['target']['kind'])} ({cue['reason']}).")
     if sound_direction:
         out.extend(['','## Sound direction',sound_direction['intent']])
         out.extend(f"- {r['id']} · {r['function']}: {r['intent']}" for r in sound_direction['cues'])
@@ -189,6 +196,12 @@ def write_report(ep,plan,warnings,reviewed=False,dressing=None,dialogue=None,zoo
                     'This is projected prop evidence, not a guarantee of picture legibility or occupancy. Check the stills.'])
         for row in set_activity['views']:
             out.append(f"- {row['shot']} at {row['t']:.2f}s: {row['why']}")
+            if life:=row.get('life'):
+                out.append(f"  - {life['condition']}: {life['why']}")
+            for mark in row.get('moments',()):
+                candidates=', '.join(f"{a['id']} ({a['act']})" for a in mark['residents']
+                                      if a['projected_candidate']) or 'no projected resident'
+                out.append(f"  - Episode {mark['episode_t']:.3f}s: {mark['why']} ({candidates})")
             for group in row['groups']:
                 evidence=', '.join(e['evidence'] for e in group['evidence'] if e['candidate']) or 'none in framing'
                 out.append(f"  - {group['id']}: {group['function']} ({evidence})")

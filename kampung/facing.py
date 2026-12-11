@@ -60,7 +60,7 @@ def rig_state(actor,t,c):
     # Resolve each previous authored body turn in world coordinates. After a completed
     # turn, hold its end heading until a new travel instruction takes over.
     for e in this:
-        if e['act']=='walk':
+        if e['act'] in ('walk','run'):
             id_walk=e
             a=travel(e['t'] if e is not cur else t,e)
             if a is not None:baseline=a
@@ -79,7 +79,7 @@ def rig_state(actor,t,c):
         elif id_walk is not None and turn is None:
             actual=travel(e['t'],id_walk)
             if actual is not None:baseline=actual
-    if cur['act']=='walk':
+    if cur['act'] in ('walk','run'):
         a=travel(t,cur)
         if a is not None:baseline=a
     previous=this[-2] if len(this)>1 else None
@@ -92,12 +92,19 @@ def rig_state(actor,t,c):
         g=sample(actor['head_keys'],t,'yaw')
     g=clamp(g,-MAX_GLANCE,MAX_GLANCE)
     return dict(body=wrap(baseline),head=wrap(baseline+g),offset=g,turn=turn,at=at,
-                event=cur,walk_history=id_walk is not None,back=bool(id_walk and id_walk.get('travel')=='back'))
+                event=cur,walk_history=id_walk is not None,back=bool(id_walk and id_walk.get('travel')=='back'),
+                running=bool(id_walk and id_walk['act']=='run'))
 
 def check_actor(shot,actor,design,world):
     advanced={'turn','glance','heading','turn_to','turn_seconds','travel'}
+    if expr:=actor.get('expression_keys'):
+        from .character_v3 import modern as enabled
+        if (not enabled(design) or expr[0]['t']!=0
+            or expr[-1]['t']>shot['duration']
+            or any(b['t']-a['t']<.12 for a,b in zip(expr,expr[1:]))):
+            raise ValueError(f"{shot['id']}/{actor['id']}: expression_keys require organic_v2 or manhwa_v3, time zero, and ordered .12s keys")
     if design.get('rig')!='illustrated':
-        if 'heading'in actor or 'head_keys' in actor or any(e['act']=='turn' or advanced.intersection(e) for e in actor['acting']):
+        if 'heading'in actor or 'head_keys' in actor or any(e['act'] in ('turn','run') or advanced.intersection(e) for e in actor['acting']):
             raise ValueError(f"{shot['id']}/{actor['id']}: heading/turn/glance require the illustrated rig")
         return
     if actor.get('head_keys'):
@@ -120,10 +127,18 @@ def check_actor(shot,actor,design,world):
         mag=math.hypot(*uv)*math.hypot(*xy)
         if mag<.0001:continue
         if (sum(x*y for x,y in zip(uv,xy))/mag<math.cos(math.radians(125.))
-            and action_at(actor,b['t']-.015)['act']=='walk' and action_at(actor,b['t']+.015)['act']=='walk'):
+            and all(action_at(actor,b['t']+offset)['act'] in ('walk','run') for offset in (-.015,.015))):
             raise ValueError(f"{shot['id']}/{actor['id']}: almost reversing direction while walking; author stop, whole-body turn, then new steps")
     for i,e in enumerate(actor['acting']):
         tag=f"{shot['id']}/{actor['id']}/{e['act']}"
+        if e['act']=='run':
+            from .character_v3 import modern as enabled
+            if not enabled(design) or actor.get('contact')!='terrain' or len(keys)<2 or not .36<=actor.get('step_m',.48)<=.59:
+                raise ValueError(f"{tag}: run needs organic_v2 or manhwa_v3, terrain contact, a moving path and .36–.59m step marks")
+            stop=actor['acting'][i+1]['t'] if i+1<len(actor['acting']) else shot['duration']
+            d=math.dist(sample(keys,e['t'],'at'),sample(keys,stop,'at'))
+            if d<.34 or d/max(.1,stop-e['t'])>4.4:
+                raise ValueError(f"{tag}: give the run a real traversable path and plausible duration")
         if 'travel' in e and e['act']!='walk':raise ValueError(f'{tag}: backward travel belongs to the walk pose')
         if e['face']!=actor['acting'][0]['face']:
             raise ValueError(f"{tag}: face is the initial screen hint, not a head switch; use a bounded glance or whole-body turn")

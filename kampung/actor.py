@@ -26,7 +26,7 @@ def paint_actor(d,c,p,world,design,actor,t,image=None,mouth=None,elapsed=None,ap
         return
     if design.get('rig')=='illustrated' and image is not None:
         from .character_art import draw
-        draw(image,c,p,world,design,actor,t,mouth=mouth,contacts=contacts)
+        draw(image,c,p,world,design,actor,t,mouth=mouth,contacts=contacts,elapsed=elapsed)
         return
     at,view,act,rel,phase,amp=state(actor,t)
     if act in MOTIONS or terrain_motion.want(actor,t):

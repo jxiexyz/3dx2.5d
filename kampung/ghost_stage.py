@@ -20,8 +20,9 @@ def check(shot, actor, design, fps):
     mode=spec['stage']
     required={'hidden':{'stage'},'glimpse':{'stage','start','end','fragment'},
               'reveal':{'stage','start','end','entry'}}[mode]
-    if required!=spec.keys():
-        raise ValueError(f"{name}: {mode} requires exactly {', '.join(sorted(required))}")
+    extra={'hidden':set(),'glimpse':{'soft_glimpse'},'reveal':{'fade_out'}}[mode]
+    if not required<=spec.keys()<=required|extra:
+        raise ValueError(f"{name}: {mode} requires {', '.join(sorted(required))}; only {', '.join(sorted(extra)) or 'no additional keys'} optional")
     if mode=='hidden':return
     start,end=spec['start'],spec['end']
     if not 0<=start<end<=round(shot['duration']*fps)/fps+1.e-7:
@@ -30,8 +31,10 @@ def check(shot, actor, design, fps):
     if mode=='glimpse' and (frames<ceil(.24*fps) or frames>floor(GLIMPSE_MAX*fps+1e-7)):
         raise ValueError(f'{name}: each glimpse must last .24–{GLIMPSE_MAX} s, including fade edges')
     if mode=='reveal':
-        if frames<ceil(.42*fps):
-            raise ValueError(f'{name}: hold a deliberate reveal for at least .42 s')
+        fade=spec.get('fade_out',0.)
+        rise=.18 if fade and spec.get('entry')=='emerge' else 0.
+        if frames<ceil((.42+fade+rise)*fps-1.e-7):
+            raise ValueError(f'{name}: hold a deliberate reveal at least .42 s before any fade')
         if spec['entry']=='cut' and start!=0:
             raise ValueError(f'{name}: a cut reveal starts at the cut; use emerge for a deliberately authored mid-shot reveal')
 
@@ -50,6 +53,8 @@ def presentation(actor,t,strict):
         return gain>0,spec['fragment'],.52*gain
     # Clear staging is independent from ghost rig motion; emerge is a brief local fade only.
     gain=min(1.,age/.18) if spec.get('entry')=='emerge' else 1.
+    fade=spec.get('fade_out',0.)
+    if fade:gain=min(gain,(spec['end']-t)/fade)
     return gain>0,None,gain
 
 
@@ -161,6 +166,7 @@ def audit(st, data, bound=None):
         e=st['beats'][beat]['evidence']['target']
         entry=actor['apparition']['entry']
         first=proof['frame']
+        end_clear=b-ceil(actor['apparition'].get('fade_out',0.)*fps-1.e-7)
         from .screenplay import linked
         prior=st['order'][:st['order'].index(beat)]
         if not any(bframes[k]['frame']<first and linked(beat,k,st['beats']) for k in prior):
@@ -169,7 +175,7 @@ def audit(st, data, bound=None):
         if (proof['shot']!=shot['id'] or e['kind']!='actor' or e['id']!=who or
             entry=='cut' and first!=a or
             entry=='emerge' and first!=starts[shot['id']]+disclosure_frame(actor['apparition'],fps) or
-            first+ceil(st['beats'][beat]['evidence'].get('hold',0)*fps)>=b):
+            first+ceil(st['beats'][beat]['evidence'].get('hold',0)*fps)>=end_clear):
             report('GHOST_CLEAR_BEFORE_CLIMAX',who,'The clear window does not align with its actual climax proof and hold.',
                    'Start on the shot cut and prove it on its first frame, or use a short emerge whose finished shape is the proof.')
         for ga,gb,gid,pair in glimpses:

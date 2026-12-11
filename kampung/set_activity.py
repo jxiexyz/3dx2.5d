@@ -1,5 +1,7 @@
 """Functional scene evidence on real authored geometry, separate from dress generation."""
-from . import composition
+from math import floor
+
+from . import composition, set_life
 from .three_ground import area, cross, intersect
 from .three_settlement import road_panels
 from .stilt_stage import Deck
@@ -36,16 +38,26 @@ def check(world):
         raise ValueError(f'{label}: keep_clear requires actual path IDs in this world')
 
 
-def check_view(shot,world):
+def check_view(shot,world,fps):
     row=shot.get('activity_view')
     if not row:return
     groups={g['id'] for g in world.get('set_activity',{}).get('groups',())}
     if shot['type']=='black' or set(row['expects'])-groups or not row['why'].strip():
         raise ValueError(f"{shot['id']}.activity_view: select real set_activity groups in this picture’s world")
 
+    times=[moment_frame(m['t'],fps) for m in row.get('moments',())]
+    if (any(b<=a for a,b in zip(times,times[1:])) or
+            any(i>=round(shot['duration']*fps) for i in times) or
+            any(not m['why'].strip() for m in row.get('moments',()))):
+        raise ValueError(f"{shot['id']}.activity_view.moments: use distinct ordered on-shot frame times and a reason for each")
+
 
 def _block(to_world, w, h, d, y=0.):
     return [to_world(x,v,z) for x in (-w*.5,w*.5) for z in (-d*.5,d*.5) for v in (y,y+h)]
+
+
+def moment_frame(t,fps):
+    return floor(t*fps+.5)
 
 
 def geometry(world,row,elapsed):
@@ -147,7 +159,23 @@ def audit(project,cast,worlds,treatment):
                     warns.append(dict(shot=s['id'],code='ACTIVITY_EVIDENCE_OUT_OF_FRAME',
                         message=f"{g['id']} ({g['function']}): no marked geometry is large and sufficiently in frame at the cue. Reframe, reposition the evidence, or declare a different shot intent."))
                 groups.append(dict(id=g['id'],function=g['function'],evidence=rows))
-            views.append(dict(shot=s['id'],world=wid,t=round(t,3),episode_t=round(now,3),why=authored['why'],groups=groups))
+            report=dict(shot=s['id'],world=wid,t=round(t,3),episode_t=round(now,3),why=authored['why'],groups=groups)
+            marks=authored.get('moments',())
+            if 'life' in cfg or marks:
+                report['moments']=[]
+                for mark in marks:
+                    q=moment_frame(mark['t'],project['fps'])/project['fps']
+                    tc=elapsed+q
+                    lens=view(450,800,s,q,w,cast,tc)
+                    report['moments'].append(dict(t=q,episode_t=tc,why=mark['why'],
+                        evidence=[_screen(w,r,lens,tc) for g in cfg['groups']
+                                  if g['id'] in authored['expects'] for r in g['evidence']],
+                        residents=set_life.evidence(w,lens,tc,cast)))
+                    by_world.setdefault(wid,[]).append(tc)
+                if 'life' in cfg:
+                    report['life']=dict(condition=cfg['life']['condition'],why=cfg['life']['why'],
+                                        residents=set_life.evidence(w,c,now,cast))
+            views.append(report)
             by_world.setdefault(wid,[]).append(now)
         elapsed+=round(d*project['fps'])/project['fps']
     circulation=[]

@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image,ImageDraw,ImageFont
 
 from . import editorial
+from .set_activity import moment_frame
 from .model import private_file,source_hash,write
 from .render import Renderer
 from .style import json_read
@@ -71,6 +72,10 @@ def timing(project,treatment,plan,proof_rows=(),*,proof=False,settlement=()):
             data=dict(kind='place' if key=='activity_view' else 'depth',id=shot,description=a['why'],authored_s=t)
             data['target']=a['expects'] if key=='activity_view' else {k:a[k] for k in ('near','attention','deep')}
             mark(shot,math.floor(t*fps+.5),data)
+            if key=='activity_view':
+                for moment in a.get('moments',()):
+                    mark(shot,moment_frame(moment['t'],fps),dict(kind='routine',id=shot,
+                        description=moment['why'],target=a['expects'],authored_s=moment['t']))
     if proof:
         for q in settlement:
             if q['intent']=='hamlet':
@@ -106,7 +111,7 @@ def _preview_page(folder,number,total,episode,frames,group,fp):
     d.text((PADDING,12),_label(d,f'KitKampung | {episode}',title,width-PADDING*2),font=title,fill='#f4e6d3')
     d.text((PADDING,45),f'Page {number}/{total} · Source {fp[:12]} · {group}',font=small,fill='#dbcca9')
     d.text((PADDING,64),'Still evidence only · Not motion, sound or picture approval',font=small,fill='#d2bea1')
-    colors={'shot':'#d4c5ac','place':'#cbd2a8','depth':'#bbd0d8','beat':'#eac08e','settlement':'#ddd698'}
+    colors={'shot':'#d4c5ac','place':'#cbd2a8','depth':'#bbd0d8','beat':'#eac08e','settlement':'#ddd698','routine':'#d8e2ae'}
     for i,(f,frame) in enumerate(frames):
         x=PADDING+(w+PADDING)*(i%cols);y=87+(h+CAPTION_HEIGHT+PADDING)*(i//cols)
         out.paste(frame.resize((w,h),Image.Resampling.LANCZOS),(x,y))

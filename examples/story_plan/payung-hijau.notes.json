@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "source_sha256": "e75d1211cc11e3bfecb8181a95789a4858ef3ab05517b19b083b3876685429f7",
+  "scenes": [
+    {
+      "id": "pasar_tutup",
+      "lines": [
+        3,
+        6
+      ],
+      "setting": "market",
+      "light": "day",
+      "needs": [
+        "carry",
+        "signage"
+      ],
+      "activity": "Two neighboring stalls are already closing at different stages. Leave the through-aisle clear. Hold sparse occupancy, not a busy crowd.",
+      "beats": [
+        {
+          "id": "beres",
+          "lines": [
+            4,
+            4
+          ],
+          "purpose": "place",
+          "lead": "environment",
+          "motion": "locked",
+          "attention": {
+            "kind": "world",
+            "id": "pasar_dian"
+          },
+          "intent": "Use a shared wide from the aisle so folding/stowing reads as closing time rather than as a static stall."
+        },
+        {
+          "id": "angkat",
+          "lines": [
+            5,
+            5
+          ],
+          "purpose": "action",
+          "lead": "body",
+          "attention": {
+            "kind": "prop",
+            "id": "payung_hijau"
+          },
+          "intent": "Keep the umbrella, crate and the same hand readable from lift to carry. Avoid a slow pickup.",
+          "blocking_intent": "Dian grips the tied handle before the lift. Hold ownership through the cut; use a world grip track if the umbrella must later be put down.",
+          "sound_intent": "One soft point of contact off the wooden crate if recorded. Lower canvas and aisle sound around the father’s line."
+        },
+        {
+          "id": "balas",
+          "lines": [
+            6,
+            6
+          ],
+          "purpose": "reaction",
+          "lead": "dialogue",
+          "attention": {
+            "kind": "actor",
+            "id": "dian"
+          },
+          "intent": "Hold on Dian resuming attention to Bapak while his ordinary line is heard; he need not be on screen.",
+          "blocking_intent": "Dian slows while still hanging onto the same handle; Bapak remains in his own closing activity.",
+          "sound_intent": "Keep Bapak’s external take intelligible; he can be out of picture. Do not invent a VO line for the reaction."
+        }
+      ],
+      "layout_intent": "Two counter depths and a service gap across the public aisle; collapsed canvas at the back, low crate and umbrella out of traffic.",
+      "light_intent": "Use open-side day light across the table. Keep the shaded stall edge separate from the muted green umbrella."
+    },
+    {
+      "id": "ruang_bilik",
+      "lines": [
+        8,
+        11
+      ],
+      "setting": "bilik_room",
+      "light": "dusk",
+      "needs": [
+        "carry",
+        "custom_piece"
+      ],
+      "activity": "Keep an existing small bench near, not in, the doorway. Begin with Dian coming into an occupied room; keep the window light tied to its actual opening.",
+      "beats": [
+        {
+          "id": "tiba_rumah",
+          "lines": [
+            9,
+            9
+          ],
+          "purpose": "place",
+          "lead": "body",
+          "attention": {
+            "kind": "world",
+            "id": "bilik_dian"
+          },
+          "intent": "Use a real room corner and the position of the bench relative to the path to establish the same threshold."
+        },
+        {
+          "id": "letak",
+          "lines": [
+            10,
+            10
+          ],
+          "purpose": "exchange",
+          "lead": "dialogue",
+          "motion": "locked",
+          "attention": {
+            "kind": "actor",
+            "id": "dian"
+          },
+          "intent": "In a two-person setup stage the genuine umbrella release as Dian speaks; preserve speech intelligibility."
+        },
+        {
+          "id": "duduk",
+          "lines": [
+            11,
+            11
+          ],
+          "purpose": "hold",
+          "lead": "silence",
+          "motion": "locked",
+          "attention": {
+            "kind": "actor",
+            "id": "bapak"
+          },
+          "intent": "Use the same composition if both can settle next to each other. Add no insert just to show a nod.",
+          "blocking_intent": "One believable seat each. Keep the umbrella where it was put down and let the act of staying finish the exchange.",
+          "sound_intent": "Hold room tone after the last line; the seat moving can be a light final cue, not dramatic music."
+        }
+      ],
+      "layout_intent": "Place the bench just inside and sideways to the doorway. Leave both seats and the umbrella resting spot clear of the walk.",
+      "light_intent": "Keep late window light on the two people; no lamp is needed unless it belongs to the story."
+    }
+  ]
+}

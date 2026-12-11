@@ -3,17 +3,22 @@
     "id": "sari",
     "name": "Sari",
     "height": 1.61,
-    "build": 0.92,
-    "skin": "#bc9073",
-    "shirt": "#aa767e",
-    "bottom": "#886672",
-    "hair_color": "#382c32",
-    "shoe": "#58483c",
-    "garment": "skirt",
+    "build": 1.0,
+    "skin": "#FDEDE6",
+    "shirt": "#86AEBB",
+    "bottom": "#111112",
+    "hair_color": "#111112",
+    "shoe": "#D2382C",
+    "garment": "trousers",
     "hair": "long",
-    "pattern": "weave",
+    "pattern": "plain",
     "blink_offset": 66,
     "rig": "illustrated",
-    "face_shape": "oval"
+    "face_shape": "oval",
+    "portrait_age": "adult",
+    "illustration": {
+      "version": "kampung_riso",
+      "model": "ika"
+    }
   }
 ]

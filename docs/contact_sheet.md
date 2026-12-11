@@ -11,7 +11,7 @@ python main.py contact-sheet --episode my_film --proof --verify
 Every planned shot contributes its native midpoint frame, using the discrete
 timeline you would render. `--proof` also includes authored screenplay or
 legacy editorial beat evidence, and any opted-in `activity_view` or `set_view`
-frame from that shot, plus the selected [inhabited village proof](village_reveal.md)
+frame from that shot, optional timed `activity_view.moments` for before/contact/after, plus the selected [inhabited village proof](village_reveal.md)
 when the current production introduces one. The actual still is the nearest legal frame of the
 same shot; the receipt also carries the original requested time and target.
 When marks land on the same shot frame, one panel carries all of them. A shot

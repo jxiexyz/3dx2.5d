@@ -232,10 +232,10 @@ class Ribbon:
         for u,v in zip(cuts,cuts[1:]):
             if v-u>EPS:yield [point(u,la,lb),point(v,la,lb),point(v,ha,hb),point(u,ha,hb)]
 
-    def worn_mesh(self,w,p):
-        loam=w.data.get('earth_material')
+    def worn_mesh(self,w,p,*,soil=None,swatch=None):
+        loam=w.data.get('earth_material') if soil is None else soil
         base=earth_color(loam,p,self.terrain)
-        used=colour(self.spec.get('color',tint(base,p['bund'],.35)))
+        used=colour(swatch or self.spec.get('color',tint(base,p['bund'],.35)))
         if p.get('night'):used=tint(used,p['ink'],.35)
         for panel,heights,cover in self.bands:
             for piece in terrain_polygons(panel,self.terrain):
@@ -253,9 +253,9 @@ class Ribbon:
                     vertices.append((x,y+h*self.rise+.001,z))
                 yield [[tuple(round(float(v),6) for v in q) for q in vertices],colors]
 
-    def mesh(self,p):
+    def mesh(self,p,*,paint=None):
         dark=p['ink'];night=p.get('night',False)
-        clay=colour(self.cfg.get('color',self.spec.get('color','#9b6245')))
+        clay=colour(paint or self.cfg.get('color',self.spec.get('color','#9b6245')))
         clay=tint(clay,dark,.41 if night else .19)
         bed=tint(clay,p['soil'],.57)
         joint=tint(bed,dark,.26 if night else .30)
@@ -345,15 +345,15 @@ def terrain_polygons(panel,tr):
                 hit=intersect(panel,tuple(v[::2] for v in corners))
                 if hit:yield hit
 
-def lawn(world, p):
+def lawn(world, p, *, paint=None):
     """Produce one non-overlapping feather per patch and feathered ink blades."""
     g=world.cover
     spec=g.grass
     tr=world.landform.terrain if world.landform else None
     slope=world.landform.base if world.landform else (world.yard.support if world.yard else lambda _:0.)
     # Explicit grass color remains under the authored day/night palette.
-    if 'color' in spec:
-        leaf=tint(colour(spec['color']),p['ink'],.42 if p.get('night') else .19)
+    if paint is not None or 'color' in spec:
+        leaf=tint(colour(paint or spec['color']),p['ink'],.42 if p.get('night') else .19)
     else:leaf=tint(p['leaf'],p['seed'],.36 if not p.get('night') else .24)
     feather=[]; blades=[]
     for patch in g.patches:

@@ -5,21 +5,24 @@ import {buildWater} from './water.js';
 import {buildDebris} from './debris.js';
 import {walkingTorch} from './torch.js';
 import {buildCrowd} from './crowd.js';
+import {frameLook} from './environment.js';
 import {buildSurfaces,buildClimate} from './surfaces.js';
+import {LensFocus} from './focus.js';
 
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true});
 renderer.setPixelRatio(1);
 renderer.outputColorSpace=T.SRGBColorSpace;
 renderer.autoClear=false;
+let depthOfField;
 const camera=new T.PerspectiveCamera();
 const sky=new T.Scene(), skyCamera=new T.Camera();
-const uniforms={horizon:{value:.48},heading:{value:0},cloud:{value:0},drift:{value:0}};
+const uniforms={horizon:{value:.48},heading:{value:0},cloud:{value:0},drift:{value:0},authoredHorizon:{value:0}};
 for(const k of ['sky_top','sky_mid','sky_horizon','hill_far','hill_near','soil']) uniforms[k]={value:new T.Color()};
 const skyMaterial=new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 uv0; void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`varying vec2 uv0;
-    uniform float horizon,heading,cloud,drift;
+    uniform float horizon,heading,cloud,drift,authoredHorizon;
     uniform vec3 sky_top,sky_mid,sky_horizon,hill_far,hill_near,soil;
     void main(){
       float y=1.-uv0.y, stop=clamp(horizon,.28,.63), x=(uv0.x+heading*.32)*7.;
@@ -33,14 +36,15 @@ const skyMaterial=new T.ShaderMaterial({
       for(int i=0;i<3;i++){
         float f=float(i);
         float line=horizon+.024*f-.026-(.047+.005*f)*(sin(x*.76+f*.81)*.61+sin(x*1.7+f*.5)*.19+sin(x*2.86-f)*.09);
-        sky=mix(sky,mix(hill_far,hill_near,f*.43),smoothstep(line-.001,line+.001,y));
+        sky=mix(sky,mix(hill_far,hill_near,f*.43),smoothstep(line-.001,line+.001,y)*(1.-authoredHorizon));
       }
       gl_FragColor=vec4(mix(sky,soil,smoothstep(horizon+.042,horizon+.044,y)),1.);
       #include <colorspace_fragment>
     }`
 });
 sky.add(new T.Mesh(new T.PlaneGeometry(2,2),skyMaterial));
-let scene, root, updateWorld, updateSurfaces, updateClimate, updateDebris, cast, atmosphere, water, walkLight, crowd;
+let environmentLook, actorHaze;
+let scene, root, updateWorld, updateSurfaces, updateClimate, updateDebris, updateLook, cast, atmosphere, water, walkLight, crowd;
 const actors=new Map(), ghostCast=new Map();
 
 window.loadWorld=data => {
@@ -50,6 +54,7 @@ window.loadWorld=data => {
     const disposable=new Set();
     scene.traverse(o => {
       if(o.geometry) disposable.add(o.geometry);
+      if(o.shadow?.map) disposable.add(o.shadow.map);
       if(o.material) {
         disposable.add(o.material);
         if(o.material.map) disposable.add(o.material.map);
@@ -67,14 +72,25 @@ window.loadWorld=data => {
   scene.add(root);
   atmosphere=data.data.atmosphere ?? {};
   const mist=atmosphere.mist ?? 0.;
-  scene.fog=new T.Fog(color(data.palette.haze),13.-5.*mist,100.-42.*mist);
+  const design=data.metric.environment?.materialDesign;
+  actorHaze=color(data.palette.haze);
+  scene.fog=new T.Fog(design?.haze?color(design.haze):actorHaze.clone(),13.-5.*mist,100.-42.*mist);
   const nightRoom=!!data.palette.night && data.metric.architecture;
+  if(!data.metric.environment?.look){
   scene.add(new T.HemisphereLight(0xfff9ed,0xe9dcd5,nightRoom?1.78:2.9));
   const sun=new T.DirectionalLight(0xffedda,nightRoom?.38:1.0);
   sun.position.set(-5,9,4);
   scene.add(sun);
+  }
+  environmentLook=data.metric.environment?.look;
+  updateLook=frameLook(data.metric.environment,data.palette,scene,root,renderer);
+  uniforms.authoredHorizon.value=data.metric.environment?.look?.horizon==='authored'?1:0;
   for(const k of Object.keys(uniforms)) {
     if(k in data.palette) uniforms[k].value=color(data.palette[k]);
+  }
+  if(design?.haze) {
+    uniforms.hill_far.value.lerp(color(design.haze),.48);
+    uniforms.hill_near.value.lerp(color(design.haze),.26);
   }
   updateWorld=buildWorld(root,data);
   updateSurfaces=buildSurfaces(root,data);
@@ -112,6 +128,9 @@ window.renderPicture=async frame => {
   uniforms.heading.value=basis[0];
   uniforms.cloud.value=frame.weather?.cloud ?? 0.;
   uniforms.drift.value=frame.weather ? frame.weather.phase + frame.time*.041 : 0.;
+  updateLook(frame);
+  frame.actorLook=environmentLook?{near:scene.fog.near,far:scene.fog.far,color:actorHaze,
+      tint:(environmentLook.warmth??.46)*(1.-.55*(frame.weather?.cloud??0.))}:null;
   updateWorld(frame);
   updateClimate(frame.weather);
   updateDebris(frame.weather?.debris);
@@ -131,9 +150,14 @@ window.renderPicture=async frame => {
   }
   await crowd.update(frame.crowd,basis);
   if(walkLight) walkLight.draw(renderer,scene,frame.walkLight);
-  renderer.clear();
-  renderer.render(sky,skyCamera);
-  renderer.render(scene,camera);
+  if(frame.focusDepth && frame.focusDepth.strength>0){
+    depthOfField ??= new LensFocus(renderer);
+    depthOfField.draw(sky,skyCamera,scene,camera,frame,[...ghostCast.values()]);
+  } else {
+    renderer.clear();
+    renderer.render(sky,skyCamera);
+    renderer.render(scene,camera);
+  }
   // Read synchronously in the draw task, before the browser discards the buffer.
   return renderer.domElement.toDataURL('image/png').split(',')[1];
 };

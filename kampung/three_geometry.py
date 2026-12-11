@@ -1,18 +1,21 @@
 """Export KitKampung's shared metric geometry, not projected legacy plates."""
 import math
+from copy import copy
+from dataclasses import replace
 from . import bilik, bilik_art, composition, door_art, dressing_art, earth, furniture, landform_art, place, timber, timber_art
 from .style import colour, tint
-from . import three_ground
+from . import three_ground, environment_materials
 
 ENCLOSURES = set(timber.ENCLOSURES)
 STATIC = {'practical', *ENCLOSURES, 'bench', 'chair', 'bed', 'outcrop'}
 
 
-def face(pts, col, weave=None, receiver=0):
+def face(pts, col, weave=None, receiver=0, finish=None):
     row = [[tuple(round(float(v), 6) for v in p) for p in pts], tuple(int(x) for x in col)]
-    if weave is not None or receiver:
+    if weave is not None or receiver or finish:
         row.append(weave)
-    if receiver:row.append(receiver)
+    if receiver or finish:row.append(receiver)
+    if finish:row.append(finish)
     return row
 
 
@@ -58,14 +61,17 @@ def enclosure(deck, objects, p, index=0):
 
 def authored(world,obj,p,elapsed):
     rows,lines=[],[]
+    plan=environment_materials.for_palette(world,p)
     for pts,part,side in composition.sample_planes(world,obj,None,elapsed):
         k=part['kind']
-        color=colour(part['color'])
+        swatch=plan.surface(obj['id'],part['id']) if plan else None
+        color=colour(swatch.color if swatch else part['color'])
         if k=='line':
             lines.append([pts,color,part.get('stroke',.023)])
         else:
             shade=(0.,.17,0.,.25,.10,.26)[side] if k=='box' else 0.
-            rows.append(face(pts,tint(color,p['ink'],shade)))
+            finish=swatch.stamp(obj['id']+'/'+swatch.name) if swatch else None
+            rows.append(face(pts,tint(color,p['ink'],shade),finish=finish))
     return rows,lines
 
 
@@ -78,7 +84,9 @@ def geometry(world,p,tracked=()):
     earth_faces,verges,grass_blades=[],[],[]
     def draw(pts,col):surface.append(face(pts,col))
     w=world.data
+    plan=environment_materials.for_palette(world,p)
     soil=w.get('earth_material')
+    if plan and plan.earth:soil=plan.soil(soil)
     lake=None
     native_earth=bool(soil is not None and world.landform and world.landform.terrain)
     if world.landform:
@@ -89,10 +97,11 @@ def geometry(world,p,tracked=()):
                 mid=sum(q[1] for q in tri)/3.
                 grade=max(0.,min(.28,.06+dx*.19+dz*.13))
                 col=tint(tint(base,p['seed'],min(.33,max(0.,mid*.042))),p['ink'],grade)
-                (earth_faces if native_earth else terrain).append(face(tri,col))
+                finish=plan.earth.stamp('soil') if plan and plan.earth else None
+                (earth_faces if native_earth else terrain).append(face(tri,col,finish=finish))
         for route in w.get('paths',()):
             if route['id'] in world.paving:continue
-            col=colour(route.get('color',p['bund']))
+            col=colour(plan.color(route['id'],'color',route.get('color',p['bund'])) if plan else route.get('color',p['bund']))
             terrain.extend(face(panel,col) for panel in landform_art.path_panels(world.landform,route))
         if water:=world.landform.water:
             landform_art.banks(None,None,p,world.landform,lambda pts,c: terrain.append(face(pts,c)))
@@ -108,11 +117,16 @@ def geometry(world,p,tracked=()):
         timber_art.yard_faces({**p, "soil":earth.tone(soil,p)} if soil else p,world.yard,soil,
                               lambda pts,c: terrain.append(face(pts,c)))
     for idx,deck in enumerate(world.decks):
-        if deck.source['kind'] in ENCLOSURES:surface.extend(enclosure(deck,world.objects.values(),p,idx))
+        if deck.source['kind'] in ENCLOSURES:
+            if plan and deck.source['id'] in plan.targets:
+                stage=replace(deck,source={**deck.source,**{slot:v.color for slot,v in plan.targets[deck.source['id']].items()}})
+            else:stage=deck
+            surface.extend(enclosure(stage,world.objects.values(),p,idx))
+    skirt=-8. if w.get('environment') else -.18
     for ridge in w.get('setting',{}).get('ridges',()):
         col=tint(colour(ridge.get('color',p['hill_far'])),p['haze'],.34)
         for a,b in zip(ridge['crest'],ridge['crest'][1:]):
-            draw(((a[0],-.18,a[2]),(b[0],-.18,b[2]),b,a),col)
+            draw(((a[0],skirt,a[2]),(b[0],skirt,b[2]),b,a),col)
     for o in world.objects.values():
         k=o['kind']
         if k=='practical':
@@ -147,18 +161,28 @@ def geometry(world,p,tracked=()):
         elif k=='authored' and o['id'] not in tracked and not dynamic_prop(o):
             a,b=authored(world,o,p,0.);surface.extend(a);lines.extend(b)
     for home in world.neighbors.values():
-        for pts,col in home.mesh(p):draw(pts,col)
+        if plan and home.id in plan.targets:
+            paint=copy(home)
+            paint.src={**home.src,**{slot:v.color for slot,v in plan.targets[home.id].items()}}
+        else:paint=home
+        for pts,col in paint.mesh(p):draw(pts,col)
         if light:=home.lamp():lamps.append(light)
     for prop in world.dressing:
         for _,shape,pts,col,stroke in dressing_art.geometry(None,p,prop).faces:
             if shape=='line':lines.append([pts,col,stroke])
             else:draw(pts,col)
     for route in world.paving.values():
-        if route.worn:(earth_faces if native_earth else terrain).extend(route.worn_mesh(world,p))
+        swatch=plan.surface(route.spec['id'],'color') if plan else None
+        if route.worn:
+            paints=route.worn_mesh(world,p,soil=soil,swatch=swatch.color if swatch else None)
+            dest=(earth_faces if native_earth else terrain)
+            for row in paints:
+                if swatch:row.extend((None,0,swatch.stamp(route.spec['id'])))
+                dest.append(row)
         else:
-            for pts,c in route.mesh(p):draw(pts,c)
+            for pts,c in route.mesh(p,paint=swatch.color if swatch else None):draw(pts,c)
     if world.cover and world.cover.grass is not None:
-        verges,grass_blades=three_ground.lawn(world,p)
+        verges,grass_blades=three_ground.lawn(world,p,paint=plan.cover.color if plan and plan.cover else None)
     elif world.cover:
         grass=tint(p['leaf'],p['seed'],.24 if p.get('night') else .36)
         base=earth.tone(soil,p) if soil else p['soil']
@@ -172,7 +196,18 @@ def geometry(world,p,tracked=()):
             for (x,y,z),h,q in patch.tufts:
                 tufts.append(((x,y,z),h,q,col))
     signs=[dict(id=s.id,panel=s.points(world,0.),map=s.image(p),receiver=s.receiver) for s in world.signs]
-    return dict(signs=signs,surface=surface,terrain=terrain,lines=lines,lamps=lamps,tufts=tufts,architecture=bool(world.decks),
+    e=world.environment
+    if e:
+        for pts,colors in e.banks(p,soil=soil):
+            terrain.append([pts,colors])
+    env=dict(paddies=e.rice(p),contacts=e.contacts,growth=e.growth,look=e.spec.get("look")) if e else None
+    if plan:
+        env['materialDesign']=plan.backdrop()
+        if plan.earth:env['materialDesign']['earthFinish']=plan.earth.stamp('soil')
+        env['growth']=[{**g,**{k:v.color for k,v in plan.targets.get(g['group'],{}).items() if k in ('leaf','stem')}}
+                       for g in e.growth]
+    soil_tone=earth.tone(soil,p) if soil is not None else p['soil']
+    return dict(environment=env,terrainTone=soil_tone,signs=signs,surface=surface,terrain=terrain,lines=lines,lamps=lamps,tufts=tufts,architecture=bool(world.decks),
                 upland=bool(world.landform and world.landform.terrain),water=lake,metricPath=bool(world.landform),
                 nativeEarth=native_earth,earthFaces=earth_faces,verges=verges,grassBlades=grass_blades,
                 windows=world.window_lights, debris=world.debris.visual() if world.debris else (),

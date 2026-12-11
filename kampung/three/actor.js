@@ -25,7 +25,8 @@ export class Actor {
     const uniforms={
       ink:{value:ink}, artDepth:{value:depth},
       box:{value:new T.Vector4()}, limits:{value:new T.Vector2()},
-      activeView:{value:1}, clipping:{value:new T.Vector2(.19,2048)}
+      activeView:{value:1}, clipping:{value:new T.Vector2(.19,2048)},
+      outdoorFog:{value:new T.Vector3(13,100,0)}, outdoorAir:{value:new T.Color()}, outdoorTint:{value:0}
     };
     this.quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
       uniforms, side:T.DoubleSide,forceSinglePass:true, depthTest:true,depthWrite:true,transparent:true,
@@ -34,6 +35,8 @@ export class Actor {
       fragmentShader:`
         uniform sampler2D ink,artDepth; uniform vec2 limits; uniform float activeView;
         uniform vec2 clipping;
+        uniform vec3 outdoorFog, outdoorAir;
+        uniform float outdoorTint;
         varying vec2 imageUv;
         void main(){
           if(activeView<.5)discard;
@@ -43,6 +46,8 @@ export class Actor {
           float weight=dot(bits,vec2(256.,1.))/65535.;
           float metres=mix(limits.x,limits.y,weight);
           gl_FragDepth=(clipping.y/(clipping.y-clipping.x))*(1.-clipping.x/metres);
+          pixel.rgb*=vec3(1.+outdoorTint*.043,1.+outdoorTint*.005,1.-outdoorTint*.034);
+          pixel.rgb=mix(pixel.rgb,outdoorAir,smoothstep(outdoorFog.x,outdoorFog.y,metres)*outdoorFog.z);
           gl_FragColor=pixel;
           #include <colorspace_fragment>
         }`
@@ -88,6 +93,14 @@ export class Actor {
     }
     u.box.value.set(2*l/frame.w-1,1-2*b/frame.h,2*r/frame.w-1,1-2*t/frame.h);
     u.limits.value.set(...space);
+    const look=frame.actorLook;
+    if(look){
+      u.outdoorFog.value.set(look.near,look.far,1);
+      u.outdoorAir.value.copy(look.color);
+      u.outdoorTint.value=look.tint;
+    } else {
+      u.outdoorFog.value.z=0;u.outdoorTint.value=0;
+    }
     const pos=[],alpha=[];
     for(const row of shadow) for(let i=0;i<row.rim.length;i++){
       pos.push(...row.center,...row.rim[i],...row.rim[(i+1)%row.rim.length]);
@@ -118,14 +131,27 @@ export class Apparition {
       depthTest:true,depthWrite:false,alphaTest:.018,fog:false}));
     root.add(this.sprite);
   }
-  async update({anchor,size,art}) {
+  async update({anchor,size,art,opaqueDepth}) {
+    this.opaqueDepth=opaqueDepth;
     this.sprite.visible=true;
     this.sprite.position.set(...anchor);
     this.sprite.scale.set(...size,1);
     if(this.last===art)return;
     const image=new Image();image.src='data:image/png;base64,'+art;
     await image.decode();
-    this.ctx.clearRect(0,0,256,320);
+    const canvas=this.ctx.canvas;
+    const {naturalWidth:w,naturalHeight:h}=image;
+    // The texture storage follows the generated plate, not a fixed artwork size.
+    // Keep old 256x320 plates byte-identical and avoid clipping larger head plates.
+    if(canvas.width!==w || canvas.height!==h) {
+      this.tex.dispose();
+      canvas.width=w;canvas.height=h;
+      this.tex=new T.CanvasTexture(canvas);
+      this.tex.colorSpace=T.SRGBColorSpace;
+      this.sprite.material.map=this.tex;
+      this.sprite.material.needsUpdate=true;
+    }
+    this.ctx.clearRect(0,0,w,h);
     this.ctx.drawImage(image,0,0);
     this.tex.needsUpdate=true;
     this.last=art;

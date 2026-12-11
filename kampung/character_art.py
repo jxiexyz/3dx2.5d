@@ -5,8 +5,9 @@ furniture/terrain contacts still come from the existing authored rig.
 """
 import math
 from PIL import Image,ImageDraw
-from . import terrain_motion,rimba_look,facing
+from . import terrain_motion,rimba_look,facing,character_v2,character_v3
 from .poses import MOTIONS,active,pose
+from .motion import clamp
 from .style import tint,colour
 
 RIG='illustrated'
@@ -89,6 +90,8 @@ def hands(tile,el,wr,width,skin,ink,sw,side):
         tile.line([p(.61,-.16),p(.82,-.05),p(.81,.27)],shade(skin,ink,.24),max(.45,sw*.54))
 
 def joints(world,design,actor,t,c):
+    from .performance import source
+    actor,t=source(actor,t)
     a,event,age,_=active(actor,t)
     ori=facing.rig_state(actor,t,c)
     m=pose(world,design,actor,t,c,forward=facing.to_vector(ori['body'])) if a in MOTIONS else terrain_motion.pose(world,design,actor,t,c,orientation=ori)
@@ -112,6 +115,10 @@ def joints(world,design,actor,t,c):
             wrist=V(V(V(s,up(-h*.175)),f,.142*h),r,(-1 if j else 1)*h*.04)
             el,wr=chain(s,wrist,h*.158,h*.147,mul(f,-1))
             m['elbows'][j]=el;m['hands'][j]=wr
+    if character_v3.modern(design):
+        m['perception']=character_v2.perception(actor.get('expression_keys',()),t)
+        m['liveness']=min(1.,m.get('drive',0.))
+        m['art_time']=t
     return m,event,age
 
 def shoe(tile,cam,foot,heel,sign,rx,shape_ink,sole,edge,sw):
@@ -337,12 +344,14 @@ def speech_lips(tile,hf,scale,side,shape,skin,soft,ink,sw):
         tile.line([q(-.29,-lo*.52),q(.06,-lo*.65),q(.35,-lo*.47)],shade(skin,(140,77,71),.38),max(.45,sw*.42))
 
 
-def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,views=None):
+def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,views=None,elapsed=None,wind=None):
     """Paint the original art, or return its separate rendered articulated layers."""
     m,event,age=joints(world,design,actor,t,c)
     if contacts:
         from .hand_continuity import assign
         assign(m,m['height'],contacts)
+    organic=character_v3.modern(design)
+    manhwa=character_v3.enabled(design)
     if views:
         m.update(view=views[0],head_view=views[1])
     hip=c.point(m['hip']);chest=c.point(m['chest']);head=c.point(m['head'])
@@ -351,7 +360,8 @@ def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,
     if scale<7:return
     projected={k:[c.point(pos) for pos in m[k]] for k in ('hips','shoulders','hands','elbows','knees','feet')}
     if any(q is None for grp in projected.values() for q in grp):return
-    tile=Tile(image,[hip,chest,head,*[q for grp in projected.values() for q in grp]],scale*.17+4.)
+    margin=.24 if design.get('illustration',{}).get('version') in ('manhwa_v8','kampung_riso') else .17
+    tile=Tile(image,[hip,chest,head,*[q for grp in projected.values() for q in grp]],scale*margin+4.)
     if not tile.ok:return
     planes=[]
     def keep(nodes,front=0.):
@@ -361,6 +371,14 @@ def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,
         shot=tile.layer.resize((tile.right-tile.left,tile.bottom-tile.top),Image.Resampling.LANCZOS)
         planes.append((shot,nodes,front))
         tile.layer.paste((0,0,0,0),(0,0,*tile.layer.size))
+    from . import manhwa_source, manhwa_v8, kampung_riso
+    painter=next((a for a in (kampung_riso,manhwa_v8,manhwa_source) if a.enabled(design)),None)
+    if painter:
+        painter.draw_reference(tile,world,design,actor,t,c,m,mouth,keep,elapsed=elapsed,wind=wind,
+                                    contacts=contacts)
+        if layers:return (tile.left,tile.top,tile.right,tile.bottom),planes,m
+        tile.paste()
+        return
     view=m['view'];side=view in ('left','right');rear=view=='rear'
     sign={'left':-1.,'right':1.}.get(view,0.)
     build=design.get('build',1.);fade=min(.36,max(0.,c.depth(m['hip'])-7.)*.011)
@@ -375,11 +393,16 @@ def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,
     trim=local(design.get('shoe','#51413b'));base=local(design['hair_color'])
     if design['hair']=='scarf':base=local(design.get('scarf_color',design['shirt']))
     line=shade(terse,p['ink'],.61);shadow=shade(skin,p['ink'],.21)
-    sw=max(.35,.0047*scale);axis=normalized(delta(chest,hip));rx=perp(axis)
+    sw=max(.35,(.0032 if organic else .0047)*scale);axis=normalized(delta(chest,hip));rx=perp(axis)
     def along(q,b,y):return add(add(q,rx,b*scale),axis,y*scale)
     legs=sorted((0,1),key=lambda i:c.depth(m['knees'][i]),reverse=True)
     arms=sorted((0,1),key=lambda i:c.depth(m['shoulders'][i]),reverse=True)
     garment=design['garment']
+    if organic:
+        frame,drape,hips,headshape=character_v2.anatomy(design)
+        def brush(nodes,widths,base,edge,weight):
+            character_v2.shaped_limb(tile,nodes,widths,base,edge,weight,
+                shade(base,(230,203,164),.17),shade(base,edge,.24))
     for i in legs:
         a,b,v=[projected[name][i] for name in ('hips','knees','feet')]
         light=i==legs[-1]
@@ -389,45 +412,97 @@ def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,
             [('skin',.030,.017,[a,b,v])]+([('short',.049,.037,[a,mixp(a,b,.88)])] if garment=='shorts' else [])):
             ink=shade(cskin if kind=='skin' else co,p['ink'],.52)
             radii=[top*scale*build]+([top*.82*scale*build] if len(nodes)==3 else [])+[last*scale*build]
-            limb(tile,nodes,radii,cskin if kind=='skin' else co,ink,sw*.73)
+            if organic:
+                hue=cskin if kind=='skin' else co
+                brush(nodes,radii,hue,ink,sw*.83)
+            else:limb(tile,nodes,radii,cskin if kind=='skin' else co,ink,sw*.73)
         if scale>70 and garment=='trousers':
             q=mixp(a,b,.68);e=mixp(b,v,.42)
             tile.line([add(q,rx,.008*scale),add(b,rx,.010*scale),add(e,rx,.010*scale)],shade(co,terse,.16),sw*.65)
-        shoe(tile,c,m['feet'][i],m['heel_y'][i],sign,scale*(.043 if side else .036),
-             trim,shade(trim,terse,.24),shade(trim,p['ink'],.61),sw*.63)
-        keep([m[k][i] for k in ('hips','knees','feet')],.034*h)
+        depth_nodes=[m[k][i] for k in ('hips','knees','feet')]
+        if organic:
+            keep(depth_nodes,.034*h)
+            support=character_v2.footwear(tile,c,world,m,i,scale,trim,shade(trim,p['ink'],.61),sw*.77)
+            if support:keep(support,.036*h)
+        else:
+            shoe(tile,c,m['feet'][i],m['heel_y'][i],sign,scale*(.043 if side else .036),
+                 trim,shade(trim,terse,.24),shade(trim,p['ink'],.61),sw*.63)
+            keep(depth_nodes,.034*h)
     head_view=m.get('head_view',view)
     hu,hv,_,hs,hf=face_prep(head,chest,head_scale(scale,design),head_view,design)
-    back_hair(tile,design,hf,head,hu,hs,base,shade(base,terse,.22),shade(base,p['ink'],.57),sw*.77)
+    if manhwa:
+        force=character_v3.hair_response(world,actor,t,t if elapsed is None else elapsed,m,c,
+            world.data.get('wind',0.) if wind is None else wind,design) if character_v3.model(design)=='ika' else ((0.,0.),)*3
+        character_v3.portrait(tile,head,chest,scale,design,m,t,age,local,force,mouth,far=True)
+    elif organic:
+        def behind(x,y):return add(add(head,hv,scale*headshape*x),hu,scale*(.010+y*headshape))
+        if math.cos(math.radians(m['head_angle']))>=-.49 or design['hair']!='tie':character_v2.tail(tile,behind,design,{'angle':m['head_angle']},skin,base,
+            shade(base,terse,.30),shade(base,p['ink'],.62),sw,m['art_time'],
+            (.003+.006*m['liveness'])*(1.-m['laid']))
+    else:
+        back_hair(tile,design,hf,head,hu,hs,base,shade(base,terse,.22),shade(base,p['ink'],.57),sw*.77)
     keep([m['head'],m['chest']],.025*h)
     body_frontal=abs(math.cos(math.radians(m['body_angle'])))
     shoulders=max((.071+.033*body_frontal)*build,
                   min(.125,math.dist(*projected['shoulders'])*.58/max(1,scale)))
     mid=(.060 if side else .071)*build
     hipw=(.065 if side else .081)*build
+    if organic:
+        # Continuous yaw section, with measured projected shoulder joints.
+        sview=abs(math.sin(math.radians(m['body_angle'])))
+        shoulders=max((.108-.034*sview)*build*frame,
+                      min(.138,math.dist(*projected['shoulders'])*.59/scale))
+        mid=(.070-.023*sview)*build*drape
+        hipw=(.081-.025*sview)*build*hips
     def arm(i,near=False):
         a,b,v=[projected[k][i] for k in ('shoulders','elbows','hands')]
         # Pull the upper join slightly inside the shirt; the hand stays on its rig mark.
-        a=mixp(a,chest,.12)
+        a=mixp(a,chest,.22 if organic else .12)
         s=skin if near else shadow
         sleeve_tone=inner if outer and outer['kind'] in ('vest','apron') else terse
         c1=sleeve_tone if near else shade(sleeve_tone,p['ink'],.14)
         edge=shade(s,p['ink'],.44)
-        limb(tile,[a,b,v],[.029*scale*build,.0185*scale,.013*scale],s,edge,sw*.72)
+        if manhwa and not (outer and outer['kind']=='jacket'):
+            bare=mixp(a,b,.50)
+            brush([bare,b,v],[.0179*scale*build,.0154*scale*build,.0115*scale],
+                  s,edge,sw*.68)
+        elif organic:
+            brush([a,b,v],[.0215*scale*build,.016*scale*build,.0115*scale],
+                  s,edge,sw*.77)
+        else:limb(tile,[a,b,v],[.029*scale*build,.0185*scale,.013*scale],s,edge,sw*.72)
         if outer and outer['kind']=='jacket':
             sleeve=mixp(b,v,.78)
-            limb(tile,[a,b,sleeve],[.038*scale,.031*scale,.021*scale],c1,line,sw*.70)
+            if organic:brush([a,b,sleeve],[.034*scale*build,.027*scale,.018*scale],c1,line,sw*.83)
+            else:limb(tile,[a,b,sleeve],[.038*scale,.031*scale,.021*scale],c1,line,sw*.70)
         else:
             sleeve=mixp(a,b,.51)
-            limb(tile,[a,sleeve],[.033*scale,.028*scale],c1,line,sw*.64)
-        d=normalized(delta(sleeve,a))
-        tile.line([add(sleeve,perp(d),-.020*scale),add(sleeve,perp(d),.020*scale)],shade(c1,base,.22),sw*.63)
-        hands(tile,b,v,max(1.4,.026*scale),s,edge,sw*.59,1 if near else -1)
+            if manhwa:
+                # The static shape already includes cloth at rest. Add only a
+                # small responsive cuff when a posed upper arm leaves the torso.
+                if abs(b[0]-a[0])>.057*scale or (b[1]-a[1])<.042*scale:
+                    limb(tile,[mixp(a,sleeve,.23),sleeve],[.029*scale,.020*scale],
+                         shade(c1,terse,.53),None,0)
+            elif organic:brush([a,sleeve],[.033*scale*build,.025*scale*build],c1,line,sw*.86)
+            else:limb(tile,[a,sleeve],[.033*scale,.028*scale],c1,line,sw*.64)
+        if not manhwa or outer and outer['kind']=='jacket':
+            d=normalized(delta(sleeve,a))
+            tile.line([add(sleeve,perp(d),-.020*scale),add(sleeve,perp(d),.020*scale)],shade(c1,base,.22),sw*.63)
+        if organic:
+            grip=(contacts or {}).get(i, (None,0.))[1]>.58 or ('left_hand' if i==0 else 'right_hand') in design.get('_hand_mounts',())
+            dexterity='grip' if grip else 'idle' if m['action']=='point' and i!=1 else m['action']
+            character_v2.hand(tile,b,v,max(.95,.025*scale),1 if near else -1,s,edge,sw*.63,dexterity)
+        else:hands(tile,b,v,max(1.4,.026*scale),s,edge,sw*.59,1 if near else -1)
         keep([m[k][i] for k in ('shoulders','elbows','hands')],.020*h)
     arm(arms[0])
     # Neck drawn through collar before the torso, instead of a detached head cutout.
     n0=along(chest,0.,-.026);n1=add(head,hu,-.073*scale)
-    limb(tile,[n0,n1],[.028*scale,.024*scale],shadow,shade(shadow,p['ink'],.42),sw*.57)
+    if manhwa:
+        character_v3.neck(tile,head,chest,hip,scale,design,m,local)
+        keep([m['head'],m['chest']],.035*h)
+    elif organic:
+        n1=add(head,hu,(.010-.050*headshape)*scale)
+        brush([n0,n1],[.023*scale,.021*scale],skin,shade(skin,p['ink'],.36),sw*.64)
+    else:limb(tile,[n0,n1],[.028*scale,.024*scale],shadow,shade(shadow,p['ink'],.42),sw*.57)
     if garment=='skirt':
         ks=mixp(*projected['knees'],.5)
         hip_spread=hipw
@@ -443,14 +518,20 @@ def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,
     poly=[along(hip,-hipw,-.019),along(hip,hipw,-.019),along(hip,mid,.079),
           along(chest,shoulders,-.025),along(chest,shoulders*.60,.027),
           along(chest,-shoulders*.59,.027),along(chest,-shoulders,-.021),along(hip,-mid,.075)]
-    tile.shape(poly,terse,line,sw*.91,2)
+    if manhwa and not (outer and outer['kind'] in ('jacket','vest')):
+        character_v3.shirt(tile,head,chest,hip,scale,design,m,local)
+    elif organic:
+        compressed=clamp(1.-abs(axis[1]))
+        character_v2.torso(tile,along,hip,chest,shoulders,mid,hipw,line,terse,sw,
+            m['body_angle'],compressed,shade(terse,base,.25))
+    else:tile.shape(poly,terse,line,sw*.91,2)
     garment_pattern(tile,design.get('pattern','plain'),
          [along(chest,-shoulders*.76,-.005),along(chest,shoulders*.76,-.005),
           along(hip,hipw*.80,.024),along(hip,-hipw*.80,.024)],terse,base,scale)
-    if view!='rear':
+    if not organic and view!='rear':
         tile.shape([along(chest,-.041,.026),along(chest,0.,-.052),along(chest,.039,.027),
                    along(chest,.024,.035),along(chest,0.,-.020),along(chest,-.027,.035)],shade(terse,base,.31),None,0,1)
-    tile.line([along(hip,-mid*.55,.046),along(hip,-mid*.38,.069),along(hip,-mid*.34,.085)],shade(terse,base,.21),sw*.63)
+    if not organic:tile.line([along(hip,-mid*.55,.046),along(hip,-mid*.38,.069),along(hip,-mid*.34,.085)],shade(terse,base,.21),sw*.63)
     # Outfit and carry harness share the same torso depth. Old unconfigured
     # design layers stay untouched.
     wardrobe.torso_detail(tile,outer,inner,terse,local,p['ink'],along,hip,chest,view,sw)
@@ -458,10 +539,20 @@ def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,
         wardrobe.straps(tile,design['_carry_mounts'],local,p['ink'],along,hip,chest,view,scale,sw)
     keep([m['head'],m['chest'],m['hip']],.052*h)
     arm(arms[-1],True)
-    face(tile,design,m,event,age,head,chest,scale,skin,base,terse,shade(base,p['ink'],.55),sw,mouth=mouth)
+    if manhwa:
+        character_v3.portrait(tile,head,chest,scale,design,m,t,age,local,force,mouth,no_hair=True)
+        keep([m['head']],.047*h)
+        character_v3.portrait(tile,head,chest,scale,design,m,t,age,local,force,mouth,only_hair=True)
+        def hf(x,y,mirror=False):
+            return add(add(head,hv,x*.76*scale),hu,(y*.81+.018)*scale)
+    elif organic:
+        character_v2.portrait(tile,head,chest,scale,design,m,age,m['art_time'],skin,base,shade(base,p['ink'],.53),sw,mouth)
+        def hf(x,y,mirror=False):
+            return add(add(head,hv,x*.68*scale),hu,(y*.78+.010)*scale)
+    else:face(tile,design,m,event,age,head,chest,scale,skin,base,terse,shade(base,p['ink'],.55),sw,mouth=mouth)
     if item:=outfit.get('headwear'):
         wardrobe.headwear(tile,item,hf,head_view,local,p['ink'],sw)
-    keep([m['head']],.047*h)
+    keep([m['head'],m['chest']] if manhwa else [m['head']],.051*h if manhwa else .047*h)
     if design.get('parts'):
         # Apply data overlays to the same pose, inside the antialiasing pass.
         from .composition import paint_actor_parts

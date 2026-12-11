@@ -29,6 +29,12 @@ class Renderer:
             from .hand_continuity import Track
             self.contact=Track(treatment,project['fps'],worlds)
         self.worlds={k:World(w) for k,w in worlds.items()}
+        self.focus=getattr(treatment,'focus_plan',None)
+        if self.focus is None and any('focus_depth' in s for s in (treatment or {}).get('shots',())):
+            from .focus import compile as compile_focus
+            words={'lines':[cue.data for actors in (speech_track.shots if speech_track else {}).values()
+                            for cues in actors.values() for cue in cues]}
+            self.focus=compile_focus(project,cast,self.worlds,treatment,words,caption_schedule)
         self.doors=door.Track(treatment,project['fps'],self.worlds) if treatment and any(w.doors for w in self.worlds.values()) else None
         self.carry=carry.Registry.compile(treatment or {})
         if treatment and treatment.get('crowds'):
@@ -70,9 +76,13 @@ class Renderer:
         elif self.three:
             from .three_backend import check_slice
             check_slice(shot, world, self.cast, self.contact)
+            focus=self.focus.get(shot['id']) if self.focus and shot.get('focus_depth') else None
+            if shot.get('focus_depth') and focus is None:
+                raise ValueError('focus_depth requires a validated treatment in the Renderer')
             img = self.three.frame(shot, world, c, p, self.cast, t, elapsed, self.speech, contacts, wind, leaves, moved, flash,
                                    strict_ghost=self.project.get('script_gate')=='cinematic',walk_light=walk_light,
-                                   crowd_groups=self.crowds.get(shot["world"],()),palette_name=name,carry=self.carry)
+                                   crowd_groups=self.crowds.get(shot["world"],()),palette_name=name,carry=self.carry,
+                                   focus_depth=focus.frame(t,c,moved) if focus else None)
             if world.weather:
                 from .weather import illuminate
                 img=illuminate(img,world.weather.conditions(elapsed),any(a.inside(c.eye) for a in world.decks))

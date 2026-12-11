@@ -13,7 +13,7 @@ For an optional one-take reveal or a held POV redirect, see [continuous camera t
 For a stable first-person route with a real world-space cone, see [walking flashlight POV](docs/walking_flashlight.md).
 For groups of villagers, a peaceful march or a worried dispersal, see [native background extras](docs/crowd.md).
 For authored clothing layers, small civilian gear and mixed extras, see [wardrobe and carrying](docs/civilian_wardrobe.md).
-For places that feel used rather than filled, see [functional set construction and circulation review](docs/lived_set_activity.md).
+For places that feel used rather than filled, see [functional set construction, world-clock residents and circulation review](docs/lived_set_activity.md).
 For a warung name, painted wall or cloth banner in the actual world, see [Three.js surface lettering](docs/three_signage.md).
 To invent reusable scenery or props instead of guessing presets, use the [local component workshop and extension guide](docs/extend_world.md).
 
@@ -23,7 +23,7 @@ The kit uses one local filmmaking workflow: author the episode, check the actual
 
 ## Start a new Hybrid production
 
-[Start Here](START_HERE.md) gives the canonical Hybrid commands; the [Production Bible](docs/production_bible.md) separates fixed visual identity from the designs a new story can invent. Read [native contact sheets](docs/contact_sheet.md) if you only need still evidence.
+[Start Here](START_HERE.md) gives the canonical Hybrid commands; the [Production Bible](docs/production_bible.md) separates fixed visual identity from the designs a new story can invent. Read [native contact sheets](docs/contact_sheet.md) if you only need still evidence. Have a story already? [Use the story-plan CLI](docs/story_plan.md) to choose kit options per scene before building.
 
 ## Run locally
 
@@ -97,3 +97,11 @@ New projects use [three-word subtitles](docs/subtitles.md): white text with the 
 Repository instructions and starter guidance are in English. Example stories may use Indonesian or another language for cultural authenticity; author your own dialogue, captions and VO in the language of your production. Existing episode content and machine field names do not need translation.
 
 [Optional Three.js picture backend: setup and migration coverage](docs/threejs.md). Legacy remains the default.
+
+For a new adult-proportioned illustrated cast with continuous yaw and optional expressions, see [Organic illustrated actors](docs/character_illustration_v2.md). Existing characters do not change.
+
+For existing or unfamiliar apparitions, see [Ghost discovery, research and expansion](docs/ghost-library.md). Use source-linked profiles, render actual proof, and retain the original timed reveal gate.
+- [Cinematic lens focus and depth of field](docs/depth-focus.md): native depth, story/dialogue/gaze targets, and reveal-safe rack focus.
+- [Manhwa V3 human illustration](docs/manhwa-v3.md): five-view vector art, layered wind-aware waves, and the existing acting rig.
+
+For new illustrated actors start with [Kampung Riso](docs/kampung-riso.md), the owner’s Simple v2 character artwork on the existing metric rig. Existing cast, including explicit [Manhwa V8](docs/manhwa-v8.md), retain their selected artwork. Migrate explicitly and compare the actual frames before rendering.

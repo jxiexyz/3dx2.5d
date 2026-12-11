@@ -32,6 +32,10 @@ checked before approval. See [Start Here](../START_HERE.md) for the actual CLI.
 
 ## World Builder: from premise to useful set
 
+Start from an existing story with the [story-plan CLI](story_plan.md): record
+the scene purpose, first-state action and intended evidence before choosing
+set, lens, motion or audio. The advice is not an operative screenplay.
+
 1. **Sketch the use of the place**: purpose now, foot route, entrances, camera
    boundaries, place-specific landmark and where people are likely to be. Map
    how a walking line continues out of frame, around a building, into a named
@@ -48,13 +52,16 @@ checked before approval. See [Start Here](../START_HERE.md) for the actual CLI.
    threshold and worn track stay bare; put irregular vegetation at the edge
    only where the site would grow it. Review the actual near ground and reverse,
    not just plant IDs. [Ground](three_ground.md),
-   [set direction](three_set_direction.md), [landform](river-lake-mountain.md).
+   [set direction](three_set_direction.md), [landform](river-lake-mountain.md), and [Environment Studio](environment_studio.md)
+   for measured terrace/creek layout, planted groves, and a distinct opt-in look.
 3. **Put the story use into view**: pick a few physically grounded functional
    groups; decide what belongs on a surface, where stock lives, and whether
    occupancy or a single held object communicates more. Add explicit
    [function/route review](lived_set_activity.md), [world lettering](three_signage.md)
    and motivated ambient effects only as needed. Put a practical at its light
    source; leave the walk, focal action and portrait caption space readable.
+   When a routine was already underway, use a [shared resident/prop clock](lived_set_activity.md#the-place-is-active-before-the-lead-arrives),
+   or signs of use without people for an intentional quiet/closed space.
 4. **Choose the smallest honest authoring method:**
    - **Compose:** select existing palette/material, house/opening, path, poses,
      audio tracks or camera controls. Change context and spatial marks from the

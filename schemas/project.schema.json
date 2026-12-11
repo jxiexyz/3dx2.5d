@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "character_art": {"enum":["manhwa_v8","kampung_riso"]},
     "renderer": {"enum": ["legacy", "threejs"], "default": "legacy"},
     "schema_version": {
       "const": 1

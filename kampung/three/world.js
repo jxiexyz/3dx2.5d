@@ -1,4 +1,5 @@
 import * as T from './three.module.min.js';
+import {grove,terrace} from './environment.js';
 
 export function color(value) {
   return Array.isArray(value) ? new T.Color().setRGB(...value.map(v => v / 255), T.SRGBColorSpace) : new T.Color(value);
@@ -42,13 +43,18 @@ class Landscape {
     this.quad([b,y,l],[b,y,r],[b,t,r],[b,t,l],side);
     this.quad([a,t,l],[b,t,l],[b,t,r],[a,t,r],fill);
   }
-  finish() {
+  finish(look, shadow=true) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.vertices,3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors,3));
     g.setAttribute('plantBase', new T.Float32BufferAttribute(this.plantBase,1));
     g.setAttribute('oldHeight', new T.Float32BufferAttribute(this.oldHeight,1));
-    return new T.Mesh(g, new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+    if(look)g.computeVertexNormals();
+    const M=look?T.MeshLambertMaterial:T.MeshBasicMaterial;
+    const out=new T.Mesh(g,new M({vertexColors:true,side:T.DoubleSide}));
+    out.castShadow=!!look?.shadows&&shadow;
+    out.receiveShadow=!!look?.shadows;
+    return out;
   }
 }
 
@@ -119,6 +125,7 @@ function plant(mesh, o, canopy, p, rootY) {
 export function buildWorld(root, data) {
   const {palette:p, fields, canopies, dust}=data, w=data.data;
   const mesh=new Landscape(), foliage=new Landscape(), bells=new Map();
+  const look=data.metric.environment?.look;
   const e=w.extent ?? 75;
   if(!w.earth_material) mesh.ground([[-e,-e],[e,-e],[e,e],[-e,e]],data.metric.water?-.002:0,p.soil);
   for(const [f,rows] of fields) {
@@ -183,19 +190,26 @@ export function buildWorld(root, data) {
     foliage.fiber=flexHeight;
     for(let n=1;n<face.length-1;n++) foliage.tri(face[0],face[n],face[n+1],tone);
   }
-  root.add(mesh.finish());
-  const growth=foliage.finish();
+  const live=new Landscape();
+  for(const g of data.metric.environment?.growth??[])grove(foliage,g,p);
+  const fieldCycles=(data.metric.environment?.paddies??[]).map(row=>terrace(live,root,row,p,look));
+  root.add(mesh.finish(look));
+  const growth=foliage.finish(look);
+  const plants=live.finish(look,false);
   // A rooted bend in metres, driven by the episode clock and shot wind.
   // Keep the last term's harmonic/phase in sync with three_wind.tree_gust.
   const gust={value:0}, time={value:0}, storm={value:0}, heading={value:new T.Vector2(1,0)}, phase={value:0};
-  growth.material.onBeforeCompile = shader => {
+  const sway = shader => {
     shader.uniforms.wind=gust; shader.uniforms.clock=time;
     shader.uniforms.storm=storm; shader.uniforms.windHeading=heading; shader.uniforms.phase=phase;
     shader.vertexShader='uniform float wind; uniform float clock; uniform float storm; uniform vec2 windHeading; uniform float phase; attribute float plantBase; attribute float oldHeight;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nfloat liftRoot=max(0.,position.y-plantBase);\n      float wooden=oldHeight<0.?0.:(oldHeight>0.?pow(clamp(liftRoot/oldHeight,0.,1.),1.6)*.86:1.);\n      transformed.x += wooden * liftRoot * wind * .055 * (.55 + .45*sin(clock*1.14+position.z*.8));\n      transformed.xz += wooden * liftRoot * storm * .20 * windHeading * (.54+.34*sin(clock*.94-dot(position.xz,windHeading)*.145+phase)+.10*sin(clock*2.1+phase));');
   };
-  root.add(growth);
+  growth.material.onBeforeCompile=sway;
+  plants.material.onBeforeCompile=sway;
+  root.add(growth,plants);
   return frame => {
+    for(const update of fieldCycles)update(frame);
     gust.value=frame.wind; time.value=frame.time;
     storm.value=frame.weather?.wind ?? 0.;
     phase.value=frame.weather?.phase ?? 0.;

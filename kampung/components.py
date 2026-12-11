@@ -54,6 +54,12 @@ def build(definition,row):
         raise ValueError(f'{label}.instance: unknown material overrides {", ".join(sorted(extras))}')
     paint.update(overrides)
     changes=row.get('motion',{})
+    if shift:=row.get('shift'):
+        if changes:
+            raise ValueError(f'{label}.instance: use rigid shift or per-part motion, not both')
+        if any(abs(x)>1.e-9 for x in shift[0]['at']):
+            raise ValueError(f'{label}.instance: rigid shift starts at the placed origin')
+        changes={p['id']:dict(offset_keys=shift) for p in definition['parts']}
     known={p['id'] for p in definition['parts']}
     if extra:=set(changes)-known:
         raise ValueError(f'{label}.instance: motion refers to unknown parts {", ".join(sorted(extra))}')
@@ -76,7 +82,7 @@ def build(definition,row):
                     raise ValueError(f'{label}/{p["id"]}.instance: use repeated values to hold, not a hard jump')
         parts.append(q)
     dst=dict(id=label,kind='authored',at=row['at'],parts=parts,
-             **{k:row[k] for k in ('yaw','scale','lift','anchor') if k in row})
+             **{k:row[k] for k in ('yaw','scale','lift','anchor','room_anchor') if k in row})
     return dst
 
 
@@ -110,11 +116,18 @@ def resolve(ep,worlds,treatment=None,fps=None):
             out['objects'].append(obj)
             metadata[ident]=dict(component=q['component'],description=spec['description'],
                                  sockets=ids(deepcopy(spec.get('sockets',[])),label+'.sockets'))
+            if w.get('environment',{}).get('material_design'):
+                metadata[ident]['roles']={part['id']:part['material'] for part in spec['parts']}
             if n is not None and any(k[-1]['t']>n+1e-7 for p in obj['parts']
                     for k in (p.get('turn'),p.get('offset_keys')) if k):
                 raise ValueError(f'{label}.instance: part motion extends past the episode')
             motion_marks={0., *(k['t'] for p in obj['parts'] for tr in ('turn','offset_keys') for k in p.get(tr,()))}
             limit=w.get('extent',75.)
+            # A room resolves the local marks to its real floor and checks
+            # every moving part against the walls in set_direction.fixed_props.
+            # The same component must not be accepted on a globally invalid
+            # shell; the ordinary world extent checks still own that shell.
+            if 'room_anchor' in obj: continue
             # Ground height does not change a placement's X/Z extents.
             local_obj={**obj,'_world_origin':(q['at'][0],q.get('lift',0.),q['at'][1])}
             for mark in sorted(motion_marks):

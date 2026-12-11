@@ -113,7 +113,7 @@ def audit(st,data,bound,performance,issue,*,required=False):
         at=ts[-1]
         end_dist=dist(root(a,at),root(b,at))
         travel=sum(dist(root(a,t),root(a,u)) for t,u in zip(ts,ts[1:])
-                   if motion.action_at(a,t)["act"]=="walk")
+                   if motion.action_at(a,t)["act"] in ("walk","run"))
         present=_shown(w,shot,cast,a,at,f/fps) and _shown(w,shot,cast,b,at,f/fps)
         near=cfg.get("max_distance",2.1)
         visible_steps=any(z["shot"]==first and any(x<f and y>=opening+(entry or 0) for x,y in z["ranges"])

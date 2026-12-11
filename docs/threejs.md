@@ -2,6 +2,8 @@
 
 The optional `threejs` picture backend draws supported metric worlds in WebGL and preserves KitKampung's illustrated characters. It is the Hybrid path, not the earlier mesh-body prototype. Use it through the ordinary KitKampung CLI. Existing episodes select the Pillow renderer when the project omits `renderer`. The backend is an episode source setting. Changing it invalidates the plan, picture approval and export receipts through the existing source fingerprint.
 
+For an opt-in unified landscape with measured sculpting, water-level terraces, rooted species, directional shadows and authored depth, see [Hybrid Environment Studio](environment_studio.md).
+
 For brick paths with shared foot support, rooted grass and terrain-aware loam, see [the native ground kit](three_ground.md).
 See [set direction](three_set_direction.md) for fixed room-local assembly, open-window light and optional layer review.
 Use [old-growth trees](three_trees.md) for optional solid brown wood, grounded exposed roots and sparse/dry crown variation.

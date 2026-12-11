@@ -13,6 +13,10 @@ Follow the [Three.js installation and coverage guide](docs/threejs.md), then:
 python main.py init --episode my_film --renderer threejs --living
 ```
 
+If you already have the story, paste or import it into the read-only
+[story-plan CLI](docs/story_plan.md) and choose a scene/beat direction before
+writing production sources. This walkthrough and its approvals still apply.
+
 1. Write a short brief in `story.md`: whose experience, what changes, what
    place and time, what must be visible or heard, what must stay hidden. Use a
    screenplay, not a list of shots illustrating every word of narration. Start
@@ -29,7 +33,9 @@ python main.py init --episode my_film --renderer threejs --living
    Put reusable made-to-measure pieces in optional `components.json`; place
    them in the world using local IDs. Use the
    [world extension steps](docs/extend_world.md) and the World Builder section
-   of the Bible to decide what to compose versus invent. For an outdoor rural
+   of the Bible to decide what to compose versus invent. Decide how the place
+   was being used before the lead arrived; [set-life tracks](docs/lived_set_activity.md#the-place-is-active-before-the-lead-arrives)
+   are optional for ongoing work, not obligatory crowd or motion. For an outdoor rural
    set, map the worn ground and decide what is swept or grows; place any
    [readable verge clumps](docs/three_ground.md#put-near-growth-where-the-camera-can-see-it)
    beside the route rather than depending only on far scatter. Confirm the
@@ -94,3 +100,7 @@ notice and a locked door, not more furniture; a rush-hour terminal needs a
 different lane and foreground sight line, not more scenery behind the van.
 An entirely different story can share the commissioning/review method without
 reusing these locations, characters, signs or camera marks.
+
+Optional actor art: [Organic illustrated actors](docs/character_illustration_v2.md) explains local cast/acting design, same-action cross-cut phase and visible proof.
+
+For new character design, use the [Kampung Riso authoring and still review guide](docs/kampung-riso.md). This does not migrate existing cast.

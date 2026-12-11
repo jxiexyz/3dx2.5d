@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "source_sha256": "9d67a0dfd6a5c9f152fff4acfce1a1eea498cdda836b0d16d4e6cf88111a306f",
+  "scenes": [
+    {
+      "id": "pematang",
+      "lines": [
+        3,
+        6
+      ],
+      "setting": "rice_fields",
+      "light": "dusk",
+      "activity": "Ika is already making her way along the bund. Show the real turn before holding on the listener.",
+      "needs": [
+        "custom_piece"
+      ],
+      "beats": [
+        {
+          "id": "jalan",
+          "lines": [
+            4,
+            4
+          ],
+          "purpose": "place",
+          "lead": "environment",
+          "motion": "locked",
+          "attention": {
+            "kind": "world",
+            "id": "pematang_ika"
+          },
+          "intent": "The dry raised line through the rows explains how she can get home before her attention changes."
+        },
+        {
+          "id": "dengar",
+          "lines": [
+            5,
+            5
+          ],
+          "purpose": "reaction",
+          "lead": "sound",
+          "motion": "locked",
+          "attention": {
+            "kind": "actor",
+            "id": "ika"
+          },
+          "intent": "Stay on Ika's halted footing and directed attention after the intended sound; read her choice not to leave the bund.",
+          "withhold": "Do not show or name the source of the knock, or preview the cloth insert during the reaction.",
+          "blocking_intent": "Ika keeps both feet on the bund, releases the moving stride, holds and then turns her head toward the field without stepping down.",
+          "sound_intent": "Choose two short dry bamboo knocks from offscreen in a local take. Leave a small pause after the second before her head moves; do not add an announcing riser or identify the source."
+        },
+        {
+          "id": "kain",
+          "lines": [
+            6,
+            6
+          ],
+          "purpose": "detail",
+          "lead": "image",
+          "attention": {
+            "kind": "prop",
+            "id": "tiang_kain",
+            "part": "kain"
+          },
+          "intent": "Show the cloth and mud on one physical post, from Ika's established side of the path.",
+          "blocking_intent": "The folded strip and wet post share the existing coordinates; the camera sees the right side without any prop teleport.",
+          "sound_intent": "Keep the paddy room tone through the cut unless the quiet is intentional. Avoid repeating the double knock on the insert."
+        }
+      ],
+      "layout_intent": "Keep the paddy out of the main walking strip and use the lip of the bund, dark wet rows and bamboo at the turn as separate layers.",
+      "light_intent": "Sunset rim on the far rice stems; keep the shaded near side of the post readable."
+    },
+    {
+      "id": "beranda",
+      "lines": [
+        8,
+        10
+      ],
+      "setting": "isolated_home",
+      "light": "night",
+      "activity": "She is finishing an approach under a real porch light, rather than appearing on the doorstep.",
+      "needs": [
+        "door",
+        "grass"
+      ],
+      "beats": [
+        {
+          "id": "tiba",
+          "lines": [
+            9,
+            9
+          ],
+          "purpose": "place",
+          "lead": "body",
+          "attention": {
+            "kind": "world",
+            "id": "beranda_penjaga"
+          },
+          "intent": "Reorient to the isolated porch and her interrupted reach rather than adding neighbors."
+        },
+        {
+          "id": "knock",
+          "lines": [
+            10,
+            10
+          ],
+          "purpose": "action",
+          "lead": "body",
+          "attention": {
+            "kind": "actor",
+            "id": "ika"
+          },
+          "intent": "Keep wrist, door and unused cloth in relation. Hold on the decision to change the knock instead of showing a loud surprise."
+        }
+      ],
+      "layout_intent": "Leave a single path to the porch, a clear doorstep and one side view in from the same field.",
+      "light_intent": "Attach a practical above the door. Its warm patch shows the folded cloth before her reach."
+    }
+  ]
+}

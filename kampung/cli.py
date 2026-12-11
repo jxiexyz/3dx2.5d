@@ -33,14 +33,19 @@ def select_renderer(ep, renderer, *, settlement_gate=False):
 def build_parser():
     p=argparse.ArgumentParser(description="Kampung Senja · local portrait animation")
     sp=p.add_subparsers(dest='command',required=True)
-    for cmd in ('init','demo','motion-demo','plan','review','stills','contact-sheet','approve','render','validate','brief','storyboard','learn','design','npc','ghost','screenplay','narrative','components'):
-        b=sp.add_parser(cmd);b.add_argument('--episode',required=True)
+    for cmd in ('init','demo','motion-demo','plan','review','stills','contact-sheet','approve','render','validate','brief','storyboard','learn','design','npc','ghost','screenplay','narrative','components','story-plan','ghost-library','ghost-proof'):
+        b=sp.add_parser(cmd);b.add_argument('--episode',required=cmd!='ghost-library')
         if cmd in ('init','demo'):
             b.add_argument('--renderer', choices=('legacy','threejs'), default='legacy')
         if cmd=='init':
             b.add_argument('--cinematic',action='store_true',help='Require the cinematic script gate for this production')
             b.add_argument('--causal',action='store_true',help='Also require grounded character motivation and dialogue bridges (implies --cinematic)')
             b.add_argument('--living',action='store_true',help='Require living performance, a composed opening, and a first-state plan (includes --causal); new Three.js films also check village-reveal proof.')
+        if cmd=='story-plan':
+            b.add_argument('--input',help='UTF-8 story file, or - for pasted stdin; default: episode story.md')
+            b.add_argument('--notes',help='Optional source-linked direction notes JSON')
+            b.add_argument('--format',choices=('json','markdown'),default='json')
+            b.add_argument('--check-picture',action='store_true',help='Bind existing screenplay and treatment evidence; do not render or approve')
         if cmd in ('brief','screenplay'):
             b.add_argument('--draft',action='store_true',help='Review story structure before any shots are bound')
         if cmd=='narrative':
@@ -57,6 +62,20 @@ def build_parser():
             b.add_argument('--blueprint',default=cmd+'.json')
             b.add_argument('--palette')
             b.add_argument('--apply',action='store_true',help='Append new IDs to this episode cast, never replacing records')
+        if cmd=='npc':b.add_argument('--modern',action='store_true',help='Use V3 vector art by default for new compatible human blueprints; explicit versions win')
+        if cmd=='ghost-library':
+            q=b.add_mutually_exclusive_group(required=True)
+            q.add_argument('--request',help='Exact ghost name, alias or profile ID')
+            q.add_argument('--list',action='store_true',help='Validate and list the available profiles')
+            b.add_argument('--region',help='Explicit region tag; never guessed from another tradition')
+            b.add_argument('--form',choices=('bound_shroud','loose_veil','detached_head'),
+                           help='Explicit author-supplied shape hint for an unresolved request')
+            b.add_argument('--state',choices=('hidden','faint','partial','soft','distant','full','close','threat','fade'))
+            b.add_argument('--start',type=float,default=0.)
+            b.add_argument('--end',type=float,default=1.)
+        if cmd=='ghost-proof':
+            b.add_argument('--character',required=True)
+            b.add_argument('--palette')
         if cmd=='design':
             b.add_argument('--character',required=True)
             b.add_argument('--palette')
@@ -108,7 +127,25 @@ def continuity_summary(project,worlds,treat,bound):
 def main(argv=None):
     args=build_parser().parse_args(argv)
     try:
-        ep=episode(args.episode)
+        ep=episode(args.episode) if args.episode else None
+        if args.command=='ghost-library':
+            from .ghost_registry import Registry,state_recipe
+            if ep and not ep.is_dir():raise ValueError('ghost-library episode does not exist')
+            r=Registry.load(ep)
+            if args.list:
+                if args.region or args.form or args.state:raise ValueError('use filters and named states with --request')
+                out={'profiles':[dict(id=k,name=v['name'],region=v['region'],
+                    status=v['status'],kind=v['kind'],form=r.art[k]['ghost']['form'])
+                    for k,v in r.rows.items()]}
+            else:
+                out=r.lookup(args.request,args.region,args.form)
+                if args.state:
+                    if 'profile' not in out:raise ValueError('resolve and research a profile before designing its named states')
+                    out['state_recipe']=state_recipe(out['profile'],args.state,args.start,args.end)
+            print(json.dumps(out,ensure_ascii=False,indent=2,allow_nan=False));return 0
+        if args.command=='ghost-proof':
+            from .ghost_proofs import run as proof
+            print(proof(ep,args.character,args.palette));return 0
         if args.command=='init':
             init(ep,args.cinematic,causal=args.causal,living=args.living)
             select_renderer(ep,args.renderer,settlement_gate=args.living)
@@ -124,7 +161,8 @@ def main(argv=None):
         if args.command in ('npc','ghost'):
             from . import npc,ghost
             create = ghost.create if args.command=='ghost' else npc.create
-            print(create(ep,args.blueprint,args.palette,apply=args.apply))
+            extra={'modern':args.modern} if args.command=='npc' else {}
+            print(create(ep,args.blueprint,args.palette,apply=args.apply,**extra))
             return 0
         if args.command=='components':
             from .components import inventory as component_inventory
@@ -149,6 +187,12 @@ def main(argv=None):
                 from .ghost_sheet import build_sheet
                 print(build_sheet(ep,actor,pal))
             else:print(build(ep,actor,pal,args.compare))
+            return 0
+        if args.command=='story-plan':
+            from . import story_plan
+            result=story_plan.run(ep,args.input,args.notes,args.check_picture)
+            print(story_plan.markdown(result) if args.format=='markdown' else
+                  json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False))
             return 0
         if args.command=='narrative':
             src=screenplay.optional(ep)
@@ -255,6 +299,10 @@ def main(argv=None):
             tw,tr=take.audit(*vals,take.cues(*vals,speech.optional(ep),script_binding[3] if script_binding else ()))
             from . import crowd
             ew,er=crowd.audit(*vals)
+            fr=[]
+            for binder in getattr(treatment,'focus_plan',{}).values():
+                fw, detail=binder.review()
+                w.extend(fw);fr.append(detail)
             w+=sw+zw+pw+dw+cw+sets+lived+hamlet+ends+tw+ew
             if evidence_report:w+=evidence_report['warnings']
             nr=None
@@ -271,7 +319,7 @@ def main(argv=None):
                                 inventory(worlds),sr,zr,pr,dr,evidence_report,place.inventory(worlds),
                                 continuity=continuity_summary(project,worlds,treatment,script_binding),coverage=cr,
                                 sound_direction=sound_plan,set_activity=activity_report or None,set_direction=set_report or None,settlement=settlement_report or None,routes=route_report or None,takes=tr or None,crowds=er or None,caption_timing=timing_report(project,treatment,caption_schedule),
-                                narrative_edit={k:nr[k] for k in ('temporal_ellipses','narration_edit')} if nr else None)
+                                narrative_edit={k:nr[k] for k in ('temporal_ellipses','narration_edit')} if nr else None,depth_focus=fr)
             print(json.dumps(report,ensure_ascii=False,indent=2))
         elif args.command=='stills':
             folder=ep/'build'/'stills';folder.mkdir(exist_ok=True,parents=True)

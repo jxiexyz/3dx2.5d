@@ -18,12 +18,12 @@ function triangles(pts) {
   return T.ShapeUtils.triangulateShape(drop,[]);
 }
 function geometry(rows) {
-  const points=[], tones=[], uvs=[], weaves=[], receivers=[];
-  for(const [panel,fill,uv,receiver] of rows) {
+  const points=[], tones=[], uvs=[], weaves=[], receivers=[], finishes=[];
+  for(const [panel,fill,uv,receiver,finish] of rows) {
     const vertex=Array.isArray(fill[0]); const rgb=vertex?fill.map(color):color(fill);
     for(const tri of triangles(panel)) for(const i of tri) {
       const c=vertex?rgb[i]:rgb; points.push(...panel[i]); tones.push(c.r,c.g,c.b);
-      uvs.push(...(uv ? uv[i] : [0,0])); weaves.push(uv?1:0);receivers.push(receiver??0);
+      uvs.push(...(uv ? uv[i] : [0,0])); weaves.push(uv?1:0);receivers.push(receiver??0);finishes.push(...(finish??[0,0,0]));
     }
   }
   const g=new T.BufferGeometry();
@@ -32,14 +32,34 @@ function geometry(rows) {
   g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
   g.setAttribute('woven',new T.Float32BufferAttribute(weaves,1));
   g.setAttribute('receiver',new T.Float32BufferAttribute(receivers,1));
+  g.setAttribute('stageFinish',new T.Float32BufferAttribute(finishes,3));
   return g;
 }
-function material(lamps, soil, fabric, torch=null, terrain=false, windows=[]) {
-  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+function softTerrainNormals(g) {
+  g.computeVertexNormals();
+  const p=g.attributes.position,n=g.attributes.normal, joined=new Map();
+  const key=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(a=>Math.round(a*3000)).join(',');
+  for(let i=0;i<p.count;i++){
+    const k=key(i), c=joined.get(k)??[0,0,0];
+    c[0]+=n.getX(i); c[1]+=n.getY(i); c[2]+=n.getZ(i); joined.set(k,c);
+  }
+  for(let i=0;i<p.count;i++){
+    const c=joined.get(key(i)), d=Math.hypot(...c);
+    if(d>.001)n.setXYZ(i,c[0]/d,c[1]/d,c[2]/d);
+  }
+}
+
+function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env=null,ground=false) {
+  const M=env?.look?T.MeshLambertMaterial:T.MeshBasicMaterial;
+  const mat=new M({vertexColors:true,side:T.DoubleSide});
   const size=Math.min(lamps.length,MAX_LIGHTS);
   const slots=lamps.slice(0,MAX_LIGHTS);
   const count=windows.length;
-  mat.customProgramCacheKey=()=>`metric:${size}:${!!soil}:${fabric}:${!!torch}:${terrain}:${count}`;
+  const look=env?.look;
+  const joints=look && ground && look.contact ? (env.contacts??[]) : [];
+  const organic=look?.material ?? 0;
+  const design=env?.materialDesign;
+  mat.customProgramCacheKey=()=>`metric:${size}:${!!soil}:${fabric}:${!!torch}:${terrain}:${count}:${!!look}:${joints.length}:${!!organic}:${ground}:${!!design}`;
   mat.onBeforeCompile=s=>{
     const lights=slots.map(l=>new T.Vector4(...l.pos,l.radius));
     const planes=slots.map(l=>l.wall ? new T.Vector4(...l.normal,-new T.Vector3(...l.wall).dot(new T.Vector3(...l.normal))) :
@@ -64,20 +84,31 @@ function material(lamps, soil, fabric, torch=null, terrain=false, windows=[]) {
       s.uniforms.torchHit={value:torch.hit};
       s.uniforms.torchMixer={value:torch.mix};
     }
+    if(joints.length) {
+      s.uniforms.contactInk={value:joints.map(q=>new T.Vector4(...q))};
+      s.uniforms.contactSize={value:look.contact};
+    }
+    if(organic)s.uniforms.layeredSurface={value:organic};
+    if(design)s.uniforms.stageCool={value:design.shade};
     if(soil) s.uniforms.metricSoil={value:new T.Vector3(soil.scale??1,soil.seed??1,soil.contrast??.48)};
     s.vertexShader=`varying vec3 metricPoint;
+      ${design?'attribute vec3 stageFinish; varying vec3 artMaterial;':''}
       ${torch?'attribute float receiver; varying float wallReceiver;':''}
       ${fabric?'attribute float woven; varying float metricWoven; varying vec2 metricUv;':''}\n`+s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
                   metricPoint=position;
+                  ${design?'artMaterial=stageFinish;':''}
                   ${torch?'wallReceiver=receiver;':''}
                   ${fabric?'metricWoven=woven;metricUv=uv;':''}`);
     s.fragmentShader=`varying vec3 metricPoint;
+      ${design?'varying vec3 artMaterial; uniform float stageCool;':''}
       ${torch?'varying float wallReceiver; uniform vec4 torchHit[2]; uniform vec2 torchMixer[2];':''}
       ${fabric?'varying float metricWoven; varying vec2 metricUv;':''}
       ${size?`uniform vec4 metricLight[${size}]; uniform vec4 metricWall[${size}];
         uniform float metricPower[${size}]; uniform vec3 metricAmber;`:''}
       ${soil?'uniform vec3 metricSoil;':''}
+      ${joints.length?'uniform float contactSize; uniform vec4 contactInk['+joints.length+'];':''}
+      ${organic?'uniform float layeredSurface;':''}
       ${count?`uniform vec3 winCenter[${count}],winRay[${count}],winOrigin[${count}],winExtents[${count}],winTint[${count}];
       uniform vec4 winPlane[${count}],winBox[${count}]; uniform vec2 winRight[${count}];`:''}
 
@@ -126,12 +157,67 @@ function material(lamps, soil, fabric, torch=null, terrain=false, windows=[]) {
             diffuseColor.rgb+=vec3(.40,.34,.21)*min(.78,beam);
           }
         }`:''}
-        ${size?`for(int i=0;i<${size};i++){
+        ${organic?`vec3 q=metricPoint;
+        vec3 plane=abs(normalize(cross(dFdx(q),dFdy(q))));
+        float broad=.45*sin(q.x*1.69+q.z*.93)+.29*sin(q.z*2.8-q.x*.73+1.2)+.21*cos(q.y*5.1+q.z*.77-q.x*.22);
+        float footprint=max(length(dFdx(q)),length(dFdy(q)));
+        float faint=1.-smoothstep(.075,.33,footprint);
+        float slow=sin(q.x*5.1+q.z*2.4+sin(q.z*1.1)*.49);
+        float timber=sin((q.x*2.8+q.z*.9)*2.0 + .48*sin(q.y*3.2));
+        if(plane.y<.70) broad+=timber*.11*faint;
+        else broad+=slow*.18*faint;
+        diffuseColor.rgb*=1.+layeredSurface*broad*${ground?'1.28':'.62'};
+      `:''}
+      ${joints.length?`float anchorOcclusion=0.;
+        for(int i=0;i<${joints.length};i++){
+          vec4 body=contactInk[i];
+          float rad=distance(metricPoint.xz,body.xy)/body.z;
+          anchorOcclusion=max(anchorOcclusion,(1.-smoothstep(.07,1.,rad))*body.w);
+        }
+        diffuseColor.rgb*=1.-anchorOcclusion*contactSize;
+      `:''}
+      ${size?`for(int i=0;i<${size};i++){
           float wall=dot(vec4(metricPoint,1.),metricWall[i]);
           float a=max(0.,1.-distance(metricPoint,metricLight[i].xyz)/metricLight[i].w);
           diffuseColor.rgb+=metricAmber*(a*a*.32*metricPower[i]*step(-.001,wall));
         }`:''}
       `);
+    if(design) {
+      // Smooth, metre-scale character. Differentiated families alter only
+      // marked triangles. Plastic keeps a little rounded facet sheen, not
+      // transparency, and fine detail fades when its footprint gets small.
+      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        if(artMaterial.x>.5){
+          vec3 q=metricPoint;
+          vec3 plane=abs(normalize(cross(dFdx(q),dFdy(q))));
+          float detail=1.-smoothstep(.036,.185,max(length(dFdx(q)),length(dFdy(q))));
+          float p=artMaterial.z;
+          float materialPattern=0.;
+          if(artMaterial.x<1.5) {
+            materialPattern=.066*sin(q.x*1.11+q.z*.92+p)+.029*sin(q.z*2.38-q.x*1.43-p);
+          } else if(artMaterial.x<2.5) {
+            // Subtle lengthwise plank tone, anisotropic to the visible face.
+            float axis=mix(q.z,q.x,step(plane.z,plane.x));
+            materialPattern=.059*sin(6.9*axis+q.y*.94+p)+.028*sin(axis*12.4+q.y*1.09-p);
+          } else if(artMaterial.x<3.5) {
+            materialPattern=.048*sin(q.x*2.7+q.z*2.34+p)*sin(q.y*3.8+p);
+          } else if(artMaterial.x<4.5) {
+            materialPattern=.049*cos(q.x*3.9+q.z*6.7+p)*sin(q.y*2.8+q.z+p);
+          } else if(artMaterial.x<5.5) {
+            materialPattern=.055*cos((q.x-q.z*.12)*13.2+p);
+          } else if(artMaterial.x<6.5) {
+            float front=max(0.,dot(normal,normalize(vViewPosition)));
+            materialPattern=.102*pow(1.-front,2.)-.014;
+          } else {
+            materialPattern=.05*sin(q.x*2.3+q.z*1.7+p);
+          }
+          diffuseColor.rgb*=1.+materialPattern*artMaterial.y*detail;
+        }
+      `);
+      s.fragmentShader=s.fragmentShader.replace('vec3 outgoingLight = reflectedLight.directDiffuse',
+        `if(artMaterial.x>.5) reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.74,.90,1.14),stageCool*.65);
+        vec3 outgoingLight = reflectedLight.directDiffuse`);
+    }
   };
   return mat;
 }
@@ -212,18 +298,29 @@ export function buildSurfaces(root,data) {
   const {surface,terrain,lines,lamps,nativeEarth,earthFaces,verges}=data.metric;
   const glowing=data.palette.night ? lamps : [];
   const torch={hit:[new T.Vector4(),new T.Vector4()],mix:[new T.Vector2(),new T.Vector2()]};
-  const regular=material(glowing,null,true,torch,false,data.metric.windows), ground=material(glowing,nativeEarth?null:data.data.earth_material??null,false);
-  const solid=new T.Mesh(geometry(surface),regular);
-  root.add(solid);
-  if(terrain.length) root.add(new T.Mesh(geometry(terrain),ground));
+  const env=data.metric.environment;
+  const regular=material(glowing,null,true,torch,false,data.metric.windows,env);
+  const ground=material(glowing,nativeEarth?null:data.data.earth_material??null,false,null,false,[],env,true);
+  function mount(rows,mat,casts=false,soft=false) {
+    const shape=geometry(rows);
+    if(env?.look){if(soft)softTerrainNormals(shape);else shape.computeVertexNormals();}
+    const mesh=new T.Mesh(shape,mat);
+    if(env?.look?.shadows){mesh.castShadow=casts;mesh.receiveShadow=true;}
+    root.add(mesh);
+    return mesh;
+  }
+  mount(surface,regular,true);
+  if(terrain.length) mount(terrain,ground);
   if(nativeEarth) {
-    const loam=material(glowing,data.data.earth_material,false,null,true);
-    root.add(new T.Mesh(geometry(earthFaces),loam));
+    const loam=material(glowing,data.data.earth_material,false,null,true,[],env,true);
+    mount(earthFaces,loam,false,true);
   }
   if(verges.length) root.add(vergeMesh(verges));
   if(data.data.earth_material && !nativeEarth) {
     const e=data.data.extent??75;
-    root.add(new T.Mesh(geometry([[[[-e,-.003,-e],[e,-.003,-e],[e,-.003,e],[-e,-.003,e]],data.terrainColor]]),ground));
+    const row=[[[-e,-.003,-e],[e,-.003,-e],[e,-.003,e],[-e,-.003,e]],data.terrainColor];
+    if(env?.materialDesign?.earthFinish)row.push(null,0,env.materialDesign.earthFinish);
+    mount([row],ground);
   }
   segments(root,lines);
   for(const l of glowing.slice(0,MAX_LIGHTS)) {
@@ -237,8 +334,7 @@ export function buildSurfaces(root,data) {
     const lamp=new T.PointLight(NIGHT_FIRE,l.intensity*.48,l.radius,1.65);
     lamp.position.set(...l.pos); root.add(lamp);
   }
-  const moving=new T.Mesh(geometry([]),regular);
-  root.add(moving);
+  const moving=mount([],regular,true);
   const detailed=new T.Group();
   root.add(detailed);
   const signs=buildSigns(root,data.metric.signs??[],glowing,torch,data.metric.windows);
@@ -250,6 +346,7 @@ export function buildSurfaces(root,data) {
     }
     moving.geometry.dispose();
     moving.geometry=geometry(surface);
+    if(env?.look)moving.geometry.computeVertexNormals();
     const used=new Set();
     detailed.traverse(o=>{
       if(o.geometry) o.geometry.dispose();

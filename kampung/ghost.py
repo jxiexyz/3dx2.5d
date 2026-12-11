@@ -14,19 +14,24 @@ def is_ghost(design):
     return design.get('rig') == RIG
 
 
-def build_cast(document):
+def build_cast(document,registry=None):
     from .model import ids, validate
     validate('ghost', document)
-    presets = json_read(ROOT/'configs'/'ghost-presets.json')
+    from .ghost_registry import Registry
+    registry=registry or Registry.load()
     cast, notes = [], []
     for ident, spec in ids(document['ghosts'], 'ghost blueprint').items():
-        art = deepcopy(presets[spec['preset']])
-        g = art['ghost']
+        key=spec['preset']
+        if key not in registry.art:raise ValueError(f'{key}: unregistered ghost; run ghost-library and research or author its profile first')
+        art=deepcopy(registry.art[key])
+        g=art['ghost']
         name, role = spec['name'].strip(), spec['role'].strip()
         if not name or len(role) < 8:
             raise ValueError(f'{ident}: give the apparition a name and a specific story purpose')
         art.update(id=ident, name=name, rig=RIG)
         art.update({k:spec[k] for k in ('height','build') if k in spec})
+        if g['form']!='detached_head' and not 1.05<=art['height']<=2.10:
+            raise ValueError(f'{ident}: full-length ghost blueprint must be 1.05–2.10 m')
         art.update({k:v for k,v in spec.get('colors',{}).items() if k!='accent'})
         g.update(spec.get('face',{}))
         if 'accent' in spec.get('colors',{}):
@@ -42,6 +47,9 @@ def build_cast(document):
         cast.append(art)
         notes.append(dict(id=ident, role=role, preset=spec['preset'],form=g['form'],
                           movement=g['motion'], height_m=art['height']))
+        if g.get('species'):
+            notes[-1].update(species=g['species'],definition_hash=g['definition_hash'],
+                            research=registry.coverage[key],status=registry.rows[key]['status'])
     validate('cast',cast)
     return cast,notes
 
@@ -55,7 +63,8 @@ def elevation(actor, design, t, elapsed):
     """Metres above support, and normalized body compression at the two contacts."""
     g=design['ghost']
     if g['motion']=='drift':
-        return g['lift_m']+.026*math.sin(2.35*elapsed+.38),0.
+        strength=g.get('modules',{}).get('bob_m',.026)
+        return g['lift_m']+strength*math.sin(2.35*elapsed+.38),0.
     if g['motion']!='hop':
         return 0.,0.
     press=0.
@@ -87,8 +96,10 @@ def anchors(world,design,actor,t,elapsed):
     y=world.path_support((x,z))
     rise,press=elevation(actor,design,t,elapsed)
     h=design['height']*(1.-press)
+    detached=design['ghost']['form']=='detached_head'
     return dict(ground=(x,y,z),base=(x,y+rise,z),crown=(x,y+rise+h,z),
-                head=(x,y+rise+.88*h,z),chest=(x,y+rise+.65*h,z),rise=rise)
+                head=(x,y+rise+(.74 if detached else .88)*h,z),
+                chest=(x,y+rise+(.51 if detached else .65)*h,z),rise=rise)
 
 
 def verify(shot,actor,design,world,fps):
@@ -139,7 +150,8 @@ def verify(shot,actor,design,world,fps):
 def create(ep,blueprint,palette=None,apply=False):
     from .model import ids, private_file, validate, write
     from .ghost_sheet import build_sheet
-    cast,notes=build_cast(json_read(private_file(ep,blueprint)))
+    from .ghost_registry import Registry
+    cast,notes=build_cast(json_read(private_file(ep,blueprint)),Registry.load(ep))
     project=json_read(private_file(ep,'project.json'));validate('project',project)
     pal=palette or project['palette']
     if pal not in json_read(ROOT/'configs'/'palettes.json'):

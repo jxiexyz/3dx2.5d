@@ -8,6 +8,15 @@
     "background_look": {"type":"object","additionalProperties":false,"properties":{"wardrobe":{"$ref":"#/$defs/layered_wardrobe"},"carry":{"$ref":"#/$defs/civilian_gear"},"shirt":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"bottom":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"shoe":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"face_shape":{"enum":["oval","round","tapered","square"]},"pattern":{"enum":["plain","dots","weave"]},"hair":{"enum":["crop","tie","long","scarf","short_part","short_wave"]},"garment":{"enum":["trousers","shorts","skirt"]}},"minProperties":1},
     "crowd_id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,48}$"},
     "crowd_xz":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":-150,"maximum":150}},
+    "focus_target": {"oneOf":[
+      {"$ref":"#/properties/shots/items/properties/zoom/properties/target"},
+      {"type":"object","required":["kind"],"additionalProperties":false,"properties":{"kind":{"const":"look"}}},
+      {"type":"object","required":["kind","metres"],"additionalProperties":false,
+       "properties":{"kind":{"const":"distance"},"metres":{"type":"number","minimum":0.24,"maximum":160}}},
+      {"type":"object","required":["kind","point"],"additionalProperties":false,
+       "properties":{"kind":{"const":"marker"},"point":{"type":"array","minItems":3,"maxItems":3,
+                     "items":{"type":"number","minimum":-150,"maximum":150}}}}
+    ]},
     "take_cue": {
       "oneOf": [
         {"type":"object","additionalProperties":false,"required":["kind","at"],
@@ -621,6 +630,32 @@
               }
             }
           },
+          "focus_depth": {
+            "type":"object","additionalProperties":false,"required":["profile"],
+            "properties":{
+              "profile":{"enum":["establishing","wide","medium","dialogue","close","extreme_close","pov","horror"]},
+              "target":{"$ref":"#/$defs/focus_target"},
+              "auto":{"enum":["story","dialogue","gaze"]},
+              "observer":{"$ref":"#/$defs/crowd_id"},
+              "aperture":{"type":"number","minimum":1.6,"maximum":16},
+              "range_m":{"type":"number","minimum":0.12,"maximum":15},
+              "intensity":{"type":"number","minimum":0,"maximum":1},
+              "max_radius_px":{"type":"number","minimum":2,"maximum":26},
+              "bokeh":{"type":"number","minimum":0,"maximum":0.32},
+              "quality":{"enum":["preview","final"]},
+              "racks":{"type":"array","minItems":1,"maxItems":12,"items":{
+                "type":"object","additionalProperties":false,"required":["duration","target"],
+                "properties":{
+                  "at":{"type":"number","minimum":0,"maximum":720},
+                  "cue":{"$ref":"#/$defs/take_cue"},
+                  "duration":{"type":"number","minimum":0.16,"maximum":12},
+                  "target":{"$ref":"#/$defs/focus_target"},
+                  "ease":{"enum":["smooth","ease_in_out","linear"]}
+                },
+                "oneOf":[{"required":["at"]},{"required":["cue"]}]
+              }}
+            }
+          },
           "take": {
             "type": "object", "additionalProperties": false, "required": ["stages"],
             "properties": {
@@ -742,6 +777,8 @@
                         "distant"
                       ]
                     },
+                    "soft_glimpse":{"type":"boolean"},
+                    "fade_out":{"type":"number","minimum":0.12,"maximum":0.55},
                     "entry": {
                       "enum": [
                         "cut",
@@ -787,6 +824,19 @@
                   "minItems": 1,
                   "maxItems": 30
                 },
+                "performance":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,48}$"},
+                "expression_keys": {
+                  "type":"array","minItems":1,"maxItems":20,
+                  "items":{
+                    "type":"object","additionalProperties":false,"required":["t","mood"],
+                    "properties":{
+                      "t":{"type":"number","minimum":0,"maximum":720},
+                      "mood":{"enum":["neutral","concerned","relieved","alert","sorrow","focused","happy","sad","angry","confused","frightened","shocked","crying"]},
+                      "strength":{"type":"number","minimum":0,"maximum":1},
+                      "gaze":{"type":"number","minimum":-1,"maximum":1}
+                    }
+                  }
+                },
                 "acting": {
                   "type": "array",
                   "items": {
@@ -801,6 +851,7 @@
                         "enum": [
                           "idle",
                           "walk",
+                          "run",
                           "look",
                           "call",
                           "point",
@@ -965,7 +1016,12 @@
               "expects":{"type":"array","minItems":1,"maxItems":10,"uniqueItems":true,
                 "items":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,48}$"}},
               "why":{"type":"string","minLength":10,"maxLength":220},
-              "sample":{"type":"number","minimum":0,"maximum":1}
+              "sample":{"type":"number","minimum":0,"maximum":1},
+              "moments":{"type":"array","minItems":1,"maxItems":5,"items":{
+                "type":"object","additionalProperties":false,"required":["t","why"],
+                "properties":{"t":{"type":"number","minimum":0,"maximum":720},
+                  "why":{"type":"string","minLength":8,"maxLength":150}}
+              }}
             }
           },
           "set_view": {

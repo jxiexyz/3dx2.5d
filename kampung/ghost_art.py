@@ -1,6 +1,6 @@
 """Clean illustrated apparition planes. No pixel noise, bloom, gore, or eye glow."""
 import math
-from PIL import Image, ImageDraw, ImageChops
+from PIL import Image, ImageDraw, ImageChops, ImageFilter
 from . import facing, ghost, rimba_look
 from .style import colour, tint
 from .motion import clamp
@@ -56,6 +56,14 @@ def draw(image, camera, pal, world, art, actor, t, elapsed, apparition=None, *, 
                width=max(1,round(ss*scale*thick)),joint='curve')
     def oval(u,v,rx,ry,col):
         d.ellipse((*coord(u-rx,v+ry),*coord(u+rx,v-ry)),fill=col)
+    if g['form']=='detached_head':
+        from .ghost_detached import draw as sculpt_head
+        from .motion import sample
+        aa,bb=sample(actor['path'],t-.04,'at'),sample(actor['path'],t+.04,'at')
+        velocity=min(1.,math.dist(aa,bb)/.057)
+        sculpt_head(poly,line,oval,g,side,rear,elapsed,velocity,(brow,lid,mouth),
+                    skin,ink,hair,cloth,cloth_dark,eye)
+        return _finish(tile,x0,y0,x1,y1,image,pal,actor,apparition,sprite,haze,ink)
     if not sprite and ground and not (apparition and apparition[0]):
         v=(y-ground[1])/scale
         rise=clamp(a['rise']/.46)
@@ -227,12 +235,18 @@ def draw(image, camera, pal, world, art, actor, t, elapsed, apparition=None, *, 
             line([(hx+sg*head_width*.73,.918),(hx+sg*head_width*.84,.859),
                   (hx+sg*head_width*.82+wave*.45,.771),(hx+sg*head_width*.71+wave*.62,.714)],
                  tint(hair,cloth,.18),.0030)
+    return _finish(tile,x0,y0,x1,y1,image,pal,actor,apparition,sprite,haze,ink)
+
+
+def _finish(tile,x0,y0,x1,y1,image,pal,actor,apparition,sprite,haze,ink):
     tile=tile.resize((x1-x0,y1-y0),Image.Resampling.LANCZOS)
     if apparition:
         fragment,gain=apparition
         alpha=tile.getchannel('A')
         if fragment:
             alpha=fragment_mask(alpha,fragment)
+            if actor.get('apparition',{}).get('soft_glimpse',False):
+                alpha=alpha.filter(ImageFilter.GaussianBlur(min(4.,max(1.15,tile.height*.010))))
             # This is the actual morphed outline; its color is uniform, so eyes,
             # cloth folds, and face are unavailable at every framing distance.
             shade=tint(haze,(111,117,126),.29) if pal.get('night') else tint(haze,ink,.48)

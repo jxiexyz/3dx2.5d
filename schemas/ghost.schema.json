@@ -25,14 +25,12 @@
             "maxLength": 240
           },
           "preset": {
-            "enum": [
-              "pocong",
-              "rambut_panjang"
-            ]
+            "type":"string",
+            "pattern":"^[a-z][a-z0-9_-]{0,48}$"
           },
           "height": {
             "type": "number",
-            "minimum": 1.05,
+            "minimum": 0.38,
             "maximum": 2.1
           },
           "build": {
@@ -50,7 +48,7 @@
           "lift_m": {
             "type": "number",
             "minimum": 0.08,
-            "maximum": 0.42
+            "maximum": 1.65
           },
           "face": {
             "type": "object",

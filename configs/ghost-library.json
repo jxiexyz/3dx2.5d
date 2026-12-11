@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id":"pocong","name":"Pocong","aliases":["hantu pocong"],"region":"Existing shrouded KitKampung design","region_tags":["indonesia"],
+      "kind":"legacy","status":"existing_kit","summary":"The established wrapped silhouette with tied feet, angular face and measured hop. Relabeling does not prove a regional subtype.",
+      "sources":[],"claims":[],"stage":{"hint":"edge_left","fragment":"hem","soft":true,"entry":"cut","fade_out":0.24}
+    },
+    {
+      "id":"rambut_panjang","name":"Hantu Rambut Panjang","aliases":["rambut panjang","loose veil"],"region":"Generic existing KitKampung design","region_tags":[],
+      "kind":"legacy","status":"existing_kit","summary":"The existing long-haired veiled drifting form, not a documented alias of Kuntilanak or a specific community spirit.",
+      "sources":[],"claims":[],"stage":{"hint":"distant","fragment":"hem","soft":true,"entry":"emerge","fade_out":0.26,"threat_expression":"still"}
+    },
+    {
+      "id":"pocong_tudung_rapat","name":"Pocong Tudung Rapat","aliases":["pocong tudung rapat"],"region":"Fictional art variant for KitKampung","region_tags":[],
+      "kind":"variant","status":"fictional","inherits":"pocong",
+      "summary":"A quieter actor with a pinched hood, obscured eyes and soot-brown cloth. Still instead of hopping, built from the same tied-shroud family.",
+      "sources":[],
+      "claims":[{"id":"coverage","facet":"visual","status":"design_inference","region":"Invented for this production kit","summary":"The narrower hood, veiled eyes and gray textile are new art direction, not claimed folklore.","sources":[]}],
+      "art":{"skin":"#88837e","shirt":"#8d827c","bottom":"#57464d","ghost":{"eyes":"veiled","cover":"narrow","mouth":"downturned","motion":"still"}},
+      "stage":{"hint":"edge_right","fragment":"hem","soft":true,"entry":"emerge","fade_out":0.26}
+    },
+    {
+      "id":"kuyang","name":"Kuyang","aliases":["hantu kuyang"],"region":"Banjar-inspired South Kalimantan interpretation; related accounts in Kapuas Hulu, West Kalimantan","region_tags":["kalimantan","banjar","kalimantan selatan"],
+      "kind":"species","status":"documented",
+      "summary":"A Banjar-inspired flying, detached head, with long hair and a shadowy ribbon trail. Chosen for one film vocabulary, not as the authoritative version of all Kuyang stories.",
+      "sources":[
+        {"id":"obeng","kind":"primary_archive","work":"Djumri Obeng: Sasindiran dan Sasyairan Suku Banjar Pahuluan","publisher":"Pusat Pembinaan dan Pengembangan Bahasa, Departemen Pendidikan dan Kebudayaan","year":1995,"url":"https://repositori.kemendikdasmen.go.id/3500/1/Sasindiran%20dan%20sasyairan%20suku%20banjar%20pahuluan.pdf#page=71","locator":"Entry 285; printed p. 64, note K"},
+        {"id":"kapuas","kind":"primary_fieldwork","work":"Bibi Suprianto, Syamsul Kurniawan and Riyani: The Ghost Story of Kuyang","publisher":"Mimbar Agama Budaya, UIN Syarif Hidayatullah Jakarta","year":2024,"url":"https://journal.uinjkt.ac.id/index.php/mimbar/article/download/41528/pdf/130789#page=5","locator":"Printed pp. 166–167; Nanga Suhaid and Jongkong accounts"},
+        {"id":"amuntai","kind":"academic_context","work":"Miaranty Archi and Natalia La’lang Parura: Nanas dan Kuyang context chapter in Tentang Etnobiologi di Kalimantan Selatan","publisher":"CV Batang; institutional copy, Universitas Lambung Mangkurat","year":2022,"url":"https://repo-dosen.ulm.ac.id/bitstream/handle/123456789/33691/2022-Buku%20Tentang%20Etnobilogi%20Kalimantan%20Selatan.pdf?sequence=1#page=99","locator":"Printed pp. 93–96; Nanas dan Kuyang section; sourced local account, not its borrowed illustration"}
+      ],
+      "claims":[
+        {"id":"identity","facet":"identity","status":"attested","region":"Banjar Pahuluan and Kapuas Hulu","summary":"These independent records document Kuyang stories in distinct Kalimantan communities; they are not observations of an existing being or evidence of a single place of origin.","sources":["obeng","kapuas"]},
+        {"id":"head","facet":"silhouette","status":"attested","region":"Banjar Pahuluan and Kapuas Hulu","summary":"A human head appears apart from the rest of the body; the cited tellings disagree on what, if anything beyond hair, hangs below.","sources":["obeng","kapuas","amuntai"]},
+        {"id":"flight","facet":"motion","status":"attested","region":"South Kalimantan and Kapuas Hulu","summary":"The stories depict flight, especially in night accounts; they do not establish speed, gait, or animation timing.","sources":["obeng","kapuas","amuntai"]},
+        {"id":"light","facet":"visual","status":"regional_variant","region":"Banjar Pahuluan","summary":"The 1995 collection describes light accompanying the flying head. This need not be read as glowing eyes or imposed on every rendition.","sources":["obeng"]},
+        {"id":"trail","facet":"silhouette","status":"regional_variant","region":"Amuntai, South Kalimantan","summary":"This account describes long hair with hanging anatomical forms. The illustrative interpretation substitutes abstract trailing silhouettes for explicit anatomy.","sources":["amuntai"]},
+        {"id":"head_hair","facet":"silhouette","status":"regional_variant","region":"Kapuas Hulu, West Kalimantan","summary":"The fieldwork article reports a community version of a head with hair and no hanging organs; this is not conflated with the Amuntai account.","sources":["kapuas"]},
+        {"id":"houses","facet":"environment","status":"regional_variant","region":"Nanga Suhaid, Kapuas Hulu","summary":"One account refers to flight over houses. A stilt-house riverbank is a suitable, invented scene choice here, not a mandatory Kuyang habitat.","sources":["kapuas"]},
+        {"id":"threat","facet":"behavior","status":"regional_variant","region":"Banjar Pahuluan and Amuntai","summary":"Narratives can carry a perceived threat around maternity. This kit depicts fictional suspense rather than targets, violence, or suspicion toward any real person or profession.","sources":["obeng","amuntai"]},
+        {"id":"art","facet":"visual","status":"design_inference","region":"Original KitKampung design","summary":"Soft mauve shadow ribbons replace anatomical details; hairstyle, metric size, muted palette, and no luminous eyeballs are original controlled art choices.","sources":["amuntai","obeng"]},
+        {"id":"staging","facet":"limits","status":"design_inference","region":"Original KitKampung timing","summary":"A measured glide, partial outline behind a post, and a delayed close view keep the sequence readable without a forced scare, gore or strobe.","sources":[]}
+      ],
+      "art":{"height":0.63,"build":0.96,"skin":"#b7b4aa","shirt":"#69545d","bottom":"#3a2e40","hair_color":"#28232d","ghost":{"form":"detached_head","motion":"drift","lift_m":1.14,
+        "eyes":"sunken","brows":"level","jaw":"angular","mouth":"sealed","cover":"half","hollows":0.62,"accent":"#b5a584",
+        "modules":{"hair":"flowing","trail":"ribbons","trail_length":0.47,"bob_m":0.039}}},
+      "stage":{"hint":"distant","fragment":"edge_left","soft":true,"entry":"emerge","fade_out":0.27,"threat_expression":"hushed"}
+    }
+  ]
+}

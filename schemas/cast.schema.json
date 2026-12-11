@@ -16,7 +16,7 @@
       },
       "height": {
         "type": "number",
-        "minimum": 0.73,
+        "minimum": 0.38,
         "maximum": 2.22
       },
       "build": {
@@ -143,6 +143,25 @@
         "minItems": 1,
         "maxItems": 16
       },
+      "illustration": {
+        "type":"object",
+        "required":["version"],
+        "properties":{
+          "version":{"enum":["organic_v2","manhwa_v3","manhwa_v3_source","manhwa_v8","kampung_riso"]},
+          "model":{"enum":["rana","ika"]},
+          "hair_motion":{"type":"number","minimum":0,"maximum":1.2},
+          "frame":{"enum":["slender","balanced","broad","soft"]},
+          "head_size":{"type":"number","minimum":0.90,"maximum":1.08},
+                          "sleeve_volume":{"type":"number","minimum":0.86,"maximum":1.18},
+          "trouser_width":{"type":"number","minimum":0.83,"maximum":1.20},
+          "loose_length":{"type":"number","minimum":0.86,"maximum":1.14},
+          "palette":{"type":"object","additionalProperties":false,"properties":{"skin_base":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"skin_shadow":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"shirt_base":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"shirt_shadow":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"hair":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"eyes":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"pants":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"shoe":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}},
+          "shirt_fit":{"enum":["tailored","straight"]}
+        },
+        "additionalProperties":false,
+        "allOf":[{"if":{"properties":{"version":{"enum":["manhwa_v3","manhwa_v3_source","manhwa_v8","kampung_riso"]}}},
+          "then":{"required":["model"]},"else":{"not":{"anyOf":[{"required":["model"]},{"required":["hair_motion"]}]}}}]
+      },
       "rig": {
         "enum": [
           "legacy",
@@ -156,7 +175,8 @@
           "form": {
             "enum": [
               "bound_shroud",
-              "loose_veil"
+              "loose_veil",
+              "detached_head"
             ]
           },
           "motion": {
@@ -169,7 +189,7 @@
           "lift_m": {
             "type": "number",
             "minimum": 0.08,
-            "maximum": 0.42
+            "maximum": 1.65
           },
           "eyes": {
             "enum": [
@@ -211,6 +231,18 @@
             "minimum": 0.2,
             "maximum": 0.85
           },
+          "species": {"type":"string","pattern":"^[a-z][a-z0-9_-]{0,48}$"},
+          "definition_hash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+          "modules": {
+            "type":"object","additionalProperties":false,
+            "required":["hair","trail","trail_length","bob_m"],
+            "properties":{
+              "hair":{"enum":["flowing","short"]},
+              "trail":{"enum":["ribbons","mist","none"]},
+              "trail_length":{"type":"number","minimum":0.0,"maximum":0.56},
+              "bob_m":{"type":"number","minimum":0.0,"maximum":0.09}
+            }
+          },
           "accent": {
             "type": "string",
             "pattern": "^#[0-9a-fA-F]{6}$"
@@ -228,7 +260,14 @@
           "accent"
         ],
         "additionalProperties": false,
+        "dependentRequired":{"species":["definition_hash"],"definition_hash":["species"]},
         "allOf": [
+          {
+            "if":{"properties":{"form":{"const":"detached_head"}},"required":["form"]},
+            "then":{"required":["species","definition_hash","modules","lift_m"],
+                    "properties":{"motion":{"const":"drift"},"lift_m":{"minimum":0.56,"maximum":1.65}}},
+            "else":{"not":{"required":["modules"]},"properties":{"lift_m":{"maximum":0.42}}}
+          },
           {
             "if": {
               "properties": {
@@ -270,12 +309,12 @@
             "then": {
               "properties": {
                 "form": {
-                  "const": "loose_veil"
+                  "enum": ["loose_veil","detached_head"]
                 },
                 "lift_m": {
                   "type": "number",
                   "minimum": 0.1,
-                  "maximum": 0.42
+                  "maximum": 1.65
                 }
               },
               "required": [
@@ -331,6 +370,12 @@
     "additionalProperties": false,
     "allOf": [
       {
+        "if":{"properties":{"rig":{"const":"apparition"},"ghost":{"properties":{"form":{"const":"detached_head"}},"required":["form"]}},
+              "required":["rig","ghost"]},
+        "then":{"properties":{"height":{"minimum":0.38,"maximum":0.84}}},
+        "else":{"properties":{"height":{"minimum":0.73}}}
+      },
+      {
         "if": {
           "required": [
             "rig"
@@ -352,6 +397,7 @@
           "not": {
             "anyOf": [
               {"required": ["portrait_age"]},
+              {"required": ["illustration"]},
               {"required": ["brow_shape"]},
               {
                 "required": [
@@ -403,6 +449,37 @@
             }
           }
         }
+      },
+      {
+        "if":{"required":["illustration"],"properties":{"illustration":{"properties":{"version":{"enum":["manhwa_v3","manhwa_v3_source","manhwa_v8","kampung_riso"]}}}}},
+        "then":{"required":["rig","hair"],"properties":{"rig":{"const":"illustrated"}},
+          "allOf":[
+             {"if":{"properties":{"illustration":{"properties":{"model":{"const":"ika"}}}}},
+              "then":{"properties":{"hair":{"const":"long"}}},
+              "else":{"properties":{"hair":{"enum":["crop","short_part","short_wave"]}}}}
+          ]}
+      },
+      {
+        "if":{"required":["illustration"],"properties":{"illustration":{"properties":{"version":{"enum":["manhwa_v8","kampung_riso"]}}}}},
+        "then":{"required":["portrait_age"],"properties":{"garment":{"const":"trousers"},"pattern":{"const":"plain"}}}
+      },
+      {
+        "if":{"required":["illustration"],"properties":{"illustration":{"properties":{"version":{"const":"kampung_riso"}}}}},
+        "then":{"not":{"required":["wardrobe"]}}
+      },
+      {
+        "if":{"required":["illustration"],"properties":{"illustration":{"required":["palette"]}}},
+        "then":{"properties":{"illustration":{"properties":{"version":{"enum":["manhwa_v8","kampung_riso"]}}}}}
+      },
+      {
+        "if":{"required":["illustration"],"properties":{"illustration":{"properties":{"version":{"const":"manhwa_v3_source"}}}}},
+        "then":{"required":["portrait_age"],"properties":{"portrait_age":{"const":"adult"},"garment":{"const":"trousers"},"pattern":{"const":"plain"}},
+          "not":{"anyOf":[{"required":["wardrobe"]},{"required":["parts"]}]}}
+      },
+      {
+        "if":{"required":["illustration"],"properties":{"illustration":{"required":["shirt_fit"]}}},
+        "then":{"required":["portrait_age"],"properties":{"portrait_age":{"const":"adult"},
+          "illustration":{"required":["version","model"],"properties":{"version":{"const":"manhwa_v3"},"model":{"const":"ika"}}}}}
       },
       {
         "if": {

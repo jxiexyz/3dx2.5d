@@ -10,6 +10,11 @@
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["id", "name", "role", "stage", "build", "complexion", "outfit", "hair", "hair_tint", "face_shape"],
+        "allOf":[{
+          "if":{"required":["illustration"],"properties":{"illustration":{"required":["shirt_fit"]}}},
+          "then":{"properties":{"stage":{"const":"dewasa"},"illustration":{"required":["version","model"],
+            "properties":{"version":{"const":"manhwa_v3"},"model":{"const":"ika"}}}}}
+        }],
         "properties": {
           "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,48}$"},
           "name": {"type": "string", "minLength": 1, "maxLength": 70},
@@ -26,6 +31,17 @@
           "brow_shape": {"enum": ["arched", "straight"]},
           "garment": {"enum": ["skirt", "trousers", "shorts"]},
           "pattern": {"enum": ["plain", "dots", "weave"]},
+          "illustration": {
+            "type":"object","additionalProperties":false,"required":["version"],
+            "properties":{"version":{"enum":["organic_v2","manhwa_v3","manhwa_v3_source","manhwa_v8","kampung_riso"]},"frame":{"enum":["slender","balanced","broad","soft"]},
+                          "model":{"enum":["rana","ika"]},"hair_motion":{"type":"number","minimum":0,"maximum":1.2},
+                          "head_size":{"type":"number","minimum":0.90,"maximum":1.08},
+                          "sleeve_volume":{"type":"number","minimum":0.86,"maximum":1.18},
+          "trouser_width":{"type":"number","minimum":0.83,"maximum":1.20},
+          "loose_length":{"type":"number","minimum":0.86,"maximum":1.14},
+          "palette":{"type":"object","additionalProperties":false,"properties":{"skin_base":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"skin_shadow":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"shirt_base":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"shirt_shadow":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"hair":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"eyes":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"pants":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"shoe":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}},
+          "shirt_fit":{"enum":["tailored","straight"]}}
+          },
           "wardrobe": {"$ref":"#/$defs/layered_wardrobe"},
           "colors": {
             "type": "object", "additionalProperties": false,

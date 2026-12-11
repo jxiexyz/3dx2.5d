@@ -60,3 +60,5 @@ Manual view, `direction` and optical zoom head/chest use actual apparition ancho
     python3 main.py render --episode batas_pelita --proxy
 
 *Batas Pelita* is an original silent example, not a required story structure. Review day/night sheets without changing scene palette, then approve/render/validate the 1080×1920 master. In gated production use [partial-before-climax staging](hantu-samar-dan-reveal.md); a blueprint does not authorize an early full reveal.
+
+For regional research, new reusable definitions, optional detached-head parts and native proof, see [Ghost discovery, research and expansion](ghost-library.md). Existing blueprints still work.

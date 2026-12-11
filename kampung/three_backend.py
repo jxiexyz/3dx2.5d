@@ -7,13 +7,13 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import ghost, ghost_art, ghost_stage, three_geometry
+from . import ghost, ghost_art, ghost_stage, set_life, three_geometry
 from .poses import MOTIONS
 from .three_illustration import draw_hybrid, png
 
 ASSETS = Path(__file__).with_name("three")
 SUPPORTED_WORLD = {"id", "extent", "wind", "objects", "fields", "paths", "ground", "handheld",
-                   "yard", "earth_material", "setting", "dressing", "atmosphere", "weather", "landform", "ground_cover", "window_lights", "signage", "set_activity"}
+                   "yard", "earth_material", "setting", "dressing", "atmosphere", "weather", "landform", "ground_cover", "window_lights", "signage", "set_activity", "environment"}
 SUPPORTED_OBJECT = {"tree", "bamboo", "house", "neighbor_house", "marker", "bell", "authored", *three_geometry.STATIC}
 
 
@@ -31,7 +31,7 @@ def check_slice(shot, world, cast, contact):
         if ghost.is_ghost(design):
             actions={"idle","look","haunt"}
         else:
-            actions={"idle","walk","look","call","point","hold","turn",*MOTIONS}
+            actions={"idle","walk","run","look","call","point","hold","turn",*MOTIONS}
         unsupported.update(event["act"] for event in actor.get("acting", []) if event["act"] not in actions)
     if unsupported:
         raise ValueError(f"Three.js cannot yet render {shot['id']} in {world.data['id']}: "
@@ -47,7 +47,10 @@ def apparition(world, design, staging, camera, palette, t, elapsed, strict):
     height=crown[1]-base[1]
     # Take the exact illustrated fragment/full plate with an unclipped metric
     # pivot. Its material only writes where opaque 3-D geometry allows it.
-    panel=(256,320); rendered_height=272; foot_y=295
+    if design['ghost']['form']=='detached_head':
+        panel=(384,480); rendered_height=408; foot_y=442
+    else:
+        panel=(256,320); rendered_height=272; foot_y=295
     class OrthographicPlate:
         eye=camera.eye
         depth=camera.depth
@@ -62,7 +65,7 @@ def apparition(world, design, staging, camera, palette, t, elapsed, strict):
     half=(foot_y-panel[1]*.5)/rendered_height
     return dict(id=staging["id"],anchor=(base[0],base[1]+height*half,base[2]),
                 size=(height*panel[0]/rendered_height,height*panel[1]/rendered_height),
-                art=png(stamp))
+                art=png(stamp),opaqueDepth=not fragment and alpha>=.97)
 
 
 class ThreeFrames:
@@ -87,7 +90,7 @@ class ThreeFrames:
             raise RuntimeError("Install the optional dependencies in docs/threejs.md") from exc
         modules = ASSETS / "node_modules/three/build"
         files = {"/" + name: modules / name for name in ("three.module.min.js", "three.core.min.js")}
-        files.update({"/" + name: ASSETS / name for name in ("scene.js", "world.js", "actor.js", "surfaces.js", "water.js", "debris.js", "torch.js", "crowd.js")})
+        files.update({"/" + name: ASSETS / name for name in ("scene.js", "world.js", "actor.js", "surfaces.js", "water.js", "debris.js", "torch.js", "crowd.js", "environment.js", "focus.js")})
         files["/Reflector.js"]=ASSETS/"node_modules/three/examples/jsm/objects/Reflector.js"
         if not all(path.is_file() for path in files.values()):
             raise RuntimeError("Three.js modules missing: run npm ci --prefix kampung/three")
@@ -101,7 +104,7 @@ class ThreeFrames:
             self.page = browser.new_page(device_scale_factor=1)
             def console(message):
                 if message.type in ("error","warning") and any(k in message.text for k in
-                        ("THREE.WebGLProgram:","INVALID_VALUE","INVALID_OPERATION","texSubImage2D:")):
+                        ("THREE.WebGLProgram:","INVALID_VALUE","INVALID_OPERATION","INVALID_FRAMEBUFFER_OPERATION","texSubImage2D:")):
                     self.shader_error = message.text
             self.page.on("console", console)
             def serve(route):
@@ -121,7 +124,7 @@ class ThreeFrames:
             self.close()
             raise RuntimeError(f"Three.js startup failed (see docs/threejs.md): {exc}") from exc
 
-    def frame(self, shot, world, camera, palette, cast, t, elapsed, speech, contacts, wind, leaves, moved, torch=(), *, strict_ghost=False,walk_light=None,crowd_groups=(),palette_name=None,carry=None):
+    def frame(self, shot, world, camera, palette, cast, t, elapsed, speech, contacts, wind, leaves, moved, torch=(), *, strict_ghost=False,walk_light=None,crowd_groups=(),palette_name=None,carry=None,focus_depth=None):
         if self.page is None:
             self.start()
         walking='walk' in shot.get('pov',{})
@@ -134,11 +137,11 @@ class ThreeFrames:
                     from .crowd import atlas
                     sheet=atlas(palette_name,{g.pack for g in crowd_groups},any(g.g.get('signs') for g in crowd_groups))
                 else:sheet=None
-                scene = dict(crowd=sheet,data=world.data, fields=world.fields, canopies=canopies,
-                             dust=world.path_textures, palette=palette, cast=cast, walking=walking,
-                             terrainColor=three_geometry.earth.tone(world.data["earth_material"],palette)
-                                 if "earth_material" in world.data else palette["soil"],
-                             metric=three_geometry.geometry(world,palette,set(moved)))
+                from .environment_materials import presentation_data
+                metric=three_geometry.geometry(world,palette,set(moved))
+                scene = dict(crowd=sheet,data=presentation_data(world,palette), fields=world.fields,
+                             canopies=canopies,dust=world.path_textures,palette=palette,cast=cast,
+                             walking=walking,terrainColor=metric['terrainTone'],metric=metric)
                 self.page.evaluate("world => window.loadWorld(world)", scene)
                 self.lamps=scene["metric"]["lamps"][:6] if palette.get("night") else ()
                 self.world_key = key
@@ -153,16 +156,24 @@ class ThreeFrames:
                     continue
                 design = {"hair":"crop", "garment":"trousers", **cast[actor_id]}
                 if actor_id in rigs:design["_carry_mounts"]=rigs[actor_id]
+                if carry:
+                    design['_hand_mounts']={a['mount'] for a in carry.rows.get(actor_id,())}
                 if ghost.is_ghost(design):
                     rendered=apparition(world,design,actor,camera,palette,t,elapsed,strict_ghost)
                     if rendered:apparitions.append(rendered)
                     continue
                 mouth=speech.sample(shot["id"],actor_id,t) if speech else None
-                rendered=draw_hybrid(world,design,actor,camera,palette,t,mouth,contacts.get(actor_id),self.lamps)
+                rendered=draw_hybrid(world,design,actor,camera,palette,t,mouth,contacts.get(actor_id),self.lamps,elapsed=elapsed,wind=wind)
+                if rendered:actors.append(rendered)
+            for actor, wrists in set_life.frame(world,elapsed,moved):
+                design = cast[actor['id']]
+                rendered = draw_hybrid(world,design,actor,camera,palette,elapsed,None,wrists,self.lamps,
+                                       elapsed=elapsed,wind=wind)
                 if rendered:actors.append(rendered)
             params = dict(w=camera.width, h=camera.height, eye=camera.eye, basis=camera.basis[:2],
                           lens=camera.lens, near=camera.near, center=camera.center_x,
                           horizon=camera.horizon/camera.height, actors=actors, apparitions=apparitions, wind=wind, time=elapsed,
+                          focusDepth=focus_depth,
                           metric=three_geometry.movement(world,palette,elapsed,leaves,moved,gear),
                           weather=three_geometry.weather(world,camera,elapsed),
                           flashlight=three_geometry.receivers(world,torch),walkLight=walk_light,

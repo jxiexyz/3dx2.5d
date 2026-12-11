@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id": "penunggu_ranting",
+      "name": "Penunggu Ranting",
+      "aliases": ["bayang ranting rekaan"],
+      "region": "Invented for this episode; no regional claim",
+      "region_tags": [],
+      "kind": "species",
+      "status": "fictional",
+      "summary": "An original quiet mist figure, built with the detached head module and a short hairstyle instead of anatomical trailing parts.",
+      "sources": [],
+      "claims": [
+        {"id":"new_silhouette","facet":"silhouette","status":"design_inference","region":"Invented","summary":"Use a short hair mass and softly tapered gray shapes that follow the head; not a Kuyang variant or a documented spirit.","sources":[]},
+        {"id":"new_motion","facet":"motion","status":"design_inference","region":"Invented","summary":"Use a low measured glide and gentle settling near existing trees, without any visual claims about a local ritual.","sources":[]}
+      ],
+      "art": {"height":0.55,"build":0.92,"skin":"#aab3ac","shirt":"#636676","bottom":"#3c4855","hair_color":"#343b40",
+        "ghost":{"form":"detached_head","motion":"drift","lift_m":0.92,"eyes":"veiled","brows":"absent","jaw":"long",
+                 "mouth":"downturned","cover":"open","hollows":0.55,"accent":"#adb9ac",
+                 "modules":{"hair":"short","trail":"mist","trail_length":0.31,"bob_m":0.023}}},
+      "stage":{"hint":"edge_right","fragment":"hem","soft":true,"entry":"emerge","fade_out":0.23}
+    }
+  ]
+}

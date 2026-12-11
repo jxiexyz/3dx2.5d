@@ -172,6 +172,7 @@ class Landform:
     def __init__(self,cfg):
         self.terrain=Terrain(cfg['terrain']) if 'terrain' in cfg else None
         self.water=Water(cfg['water']) if 'water' in cfg else None
+        self.extra_water=()
         self.bridge=None
         if 'bridge' in cfg:
             s=cfg['bridge'];a,b=map(tuple,s['ends'])
@@ -201,7 +202,7 @@ class Landform:
         return self.terrain.height(at) if self.terrain else 0.
 
     def wet(self,at):
-        return self.water and self.water.contains(at)
+        return bool(self.water and self.water.contains(at)) or any(place.contains(p,at) for p in self.extra_water)
 
     def travel_check(self,at,ctx,*,bridge_allowed=True):
         if self.terrain and not self.terrain.includes(at):

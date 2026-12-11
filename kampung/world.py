@@ -25,6 +25,9 @@ def faded(base, pal, dist, cap=.62):
 class World:
     def __init__(self, data):
         from . import route_continuity
+        if data.get("environment"):
+            from .environment import grow
+            data=grow(data)
         data=route_continuity.expand(data)
         self.data=data
         from .pov import portable
@@ -120,10 +123,16 @@ class World:
         if self.weather and self.weather.cfg.get('debris'):
             from .three_wind import Debris
             self.debris=Debris(self)
+        self.environment=None
+        if data.get("environment"):
+            from .environment import Staging
+            self.environment=Staging(self,data["environment"])
         self.cover=None
         if data.get('ground_cover'):
             from .ground_cover import Cover
             self.cover=Cover(self,data['ground_cover'])
+        from .environment_materials import Plan as MaterialPlan, world_spec
+        self.material_plan=MaterialPlan(self) if world_spec(data) else None
         self.signs=()
         if data.get('signage'):
             from .signage import compile as compile_signs

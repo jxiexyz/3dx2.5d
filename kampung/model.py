@@ -19,6 +19,11 @@ from . import timber
 from . import ghost, place, ghost_stage
 
 FILES=("project.json","cast.json","worlds.json","treatment.json","story.md")
+
+
+class FocusTreatment(dict):
+    """Authored mapping plus load-time, non-serialized focus binding."""
+
 def write(path, value):
     path=Path(path); path.parent.mkdir(exist_ok=True,parents=True)
     path.write_text(json.dumps(value,ensure_ascii=False,indent=2,allow_nan=False)+"\n",encoding='utf-8')
@@ -56,15 +61,32 @@ def source_hash(ep):
     h=hashlib.sha256()
     for f in FILES:
         h.update(f.encode()+b"\0"+private_file(ep,f).read_bytes()+b"\0")
-    for name in ('editorial.json','dialogue.json','screenplay.json','narrative.json','script-review.json','components.json'):
+    for name in ('editorial.json','dialogue.json','screenplay.json','narrative.json','script-review.json','components.json','ghost-species.json'):
         opt=ep/name
         if opt.exists() or opt.is_symlink():
             h.update(name.encode()+b"\0"+private_file(ep,name).read_bytes()+b"\0")
+    from .environment_materials import contact_digest
+    h.update(contact_digest(json_read(ep/'worlds.json')))
+    cast=json_read(ep/'cast.json')
+    if any(a.get('illustration',{}).get('version')=='organic_v2' for a in cast):
+        h.update(b"kitkampung:organic-illustration-2\0")
+    if any(a.get('illustration',{}).get('version')=='manhwa_v3' for a in cast):
+        h.update(b"kitkampung:manhwa-vector-art-3.2\0")
+    if any(a.get('illustration',{}).get('version')=='manhwa_v3_source' for a in cast):
+        h.update(b"kitkampung:manhwa-source-bound-fullbody-1\0")
+    if any(a.get('illustration',{}).get('version')=='manhwa_v8' for a in cast):
+        h.update(b"kitkampung:manhwa-v8-source-vector-1\0")
+    if any(a.get('illustration',{}).get('version')=='kampung_riso' for a in cast):
+        from .kampung_riso_vectors import SOURCE
+        h.update(b"kitkampung:riso-source-vector-1\0"+hashlib.sha256(SOURCE.read_bytes()).digest())
     if json_read(ep/"project.json").get("renderer")=="threejs":
         # Reopens old prototype approvals without falsely treating its 3-D
         # human bodies as the reviewed hybrid picture. Legacy hashes stay put.
         h.update(b"kitkampung:threejs/hybrid-picture-1\0")
-    for cue in json_read(ep/"treatment.json").get('audio',[]):
+    treatment=json_read(ep/'treatment.json')
+    if any('focus_depth' in s for s in treatment['shots']):
+        h.update(b'kitkampung:depth-of-field-1\0')
+    for cue in treatment.get('audio',[]):
         p=private_file(ep,cue["file"])
         h.update(cue['file'].encode()+b"\0")
         with p.open('rb') as fd:
@@ -100,6 +122,11 @@ def load(ep):
             raise ValueError('authored apparition staging requires the cinematic script gate')
     check_overlays(cast)
     cast=ids(cast,'cast'); worlds=ids(worlds,'worlds')
+    if any(a.get('ghost',{}).get('species') for a in cast.values()) or (ep/'ghost-species.json').exists() or (ep/'ghost-species.json').is_symlink():
+        from .ghost_registry import Registry
+        Registry.load(ep).verify_cast(cast)
+    from .performance import compile_links
+    compile_links(treat,cast,project['fps'])
     facing_worlds={}
     bilik_worlds=set()
     three=project.get('renderer')=='threejs'
@@ -125,9 +152,11 @@ def load(ep):
             raise ValueError(f"{w['id']}: room_anchor and window_lights require project.renderer: threejs")
         furniture(w)
         place.check(route_continuity.expand(w))
-        if w.get('landform'):
-            facing_worlds[w['id']]=World(w)
-            facing_worlds[w['id']].landform.validate_world(facing_worlds[w['id']].data,metric_earth=three)
+        if w.get('environment') and not three:
+            raise ValueError(f"{w['id']}: the environment stage requires project.renderer: threejs")
+        if w.get('landform') or w.get('environment'):
+            stage=facing_worlds[w['id']]=World(w)
+            if stage.landform:stage.landform.validate_world(stage.data,metric_earth=three)
         if w.get('weather',{}).get('debris') and not three:
             raise ValueError(f"{w['id']}: weather.debris requires project.renderer: threejs")
         if w.get('weather'):
@@ -147,13 +176,16 @@ def load(ep):
                 or w.get('weather',{}).get('debris') or any('mount' in o for o in w.get('objects',[])) or w['id'] in bilik_worlds):
             facing_worlds[w['id']]=World(w)
     ids(treat['shots'],'shots')
+    from . import set_life
+    set_life.check(project,cast,worlds,treat,facing_worlds)
     zoom_elapsed=0.
     for s in treat['shots']:
         d=s['duration']; w=s['world']
         if w not in worlds:raise ValueError(f"{s['id']}: missing world {w}")
         location=worlds[w]
         three_settlement.validate_view(s,location)
-        set_activity.check_view(s,location)
+        set_activity.check_view(s,location,project['fps'])
+        if w in facing_worlds and facing_worlds[w].environment:facing_worlds[w].environment.validate_shot(s)
         if w in facing_worlds and facing_worlds[w].neighbors:three_settlement.shell_checks(facing_worlds[w],s)
         objects=(facing_worlds[w].objects if set_direction.uses_layout(location)
                  else ids(location.get('objects',[]),'objects'))
@@ -182,19 +214,21 @@ def load(ep):
                     raise ValueError(f"{s['id']}: invalid target {b['target']}")
             ghost_stage.check(s,a,cast[a['id']],project['fps'])
             if ghost.is_ghost(cast[a['id']]):
+                if 'expression_keys' in a:
+                    raise ValueError(f"{s['id']}/{a['id']}: human expression_keys are not for a ghost rig")
                 if w not in facing_worlds:facing_worlds[w]=World(location)
                 ghost.verify(s,a,cast[a['id']],facing_worlds[w],project['fps'])
                 continue
             ghost.verify(s,a,cast[a['id']],None,project['fps'])
             actor_checks(s,a,cast[a['id']],location,objects)
-            if cast[a['id']].get('rig')=='illustrated' or 'heading' in a or 'head_keys' in a or any(
-                i['act']=='turn' or {'glance','turn_to','turn_seconds','travel'}.intersection(i) for i in a['acting']):
+            if cast[a['id']].get('rig')=='illustrated' or 'heading' in a or 'head_keys' in a or 'expression_keys' in a or any(
+                i['act'] in ('turn','run') or {'glance','turn_to','turn_seconds','travel'}.intersection(i) for i in a['acting']):
                 if w not in facing_worlds:facing_worlds[w]=World(location)
                 check_facing(s,a,cast[a['id']],facing_worlds[w])
         if location.get('setting') or any(o['kind']=='outcrop' for o in objects.values()):
             if w not in facing_worlds:facing_worlds[w]=World(location)
             place.validate_shot(facing_worlds[w],s)
-        if location.get('landform'):facing_worlds[w].landform.validate_shot(s,cast)
+        if w in facing_worlds and facing_worlds[w].landform:facing_worlds[w].landform.validate_shot(s,cast)
         if location.get('dressing'):check_dressing(facing_worlds[w],s,cast)
         if w in bilik_worlds:
             check_bilik(facing_worlds[w],s,cast)
@@ -297,6 +331,13 @@ def load(ep):
     if treat.get('sound_direction'):
         from .sound_direction import compile as bind_sound
         bind_sound(ep,project,treat,compiled_story)
+    if any('focus_depth' in s for s in treat['shots']):
+        from . import focus, narrative
+        controls=narrative.read(ep,narrative.CONTROL,required=False) if compiled_story else None
+        plans=focus.compile(project,cast,worlds,treat,words,compiled_story[3] if compiled_story else (),
+                            controls,compiled_story)
+        treat=FocusTreatment(treat)
+        treat.focus_plan=plans
     return project,cast,worlds,treat
 
 def plan(ep):

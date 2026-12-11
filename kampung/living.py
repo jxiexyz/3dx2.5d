@@ -234,7 +234,7 @@ def audit(st, data, bound, required, issue, *, empty_landing_vo=()):
                 for i in range(start,stop-stride,stride):
                     t=(i-base)/fps;u=(i+stride-base)/fps
                     speed=dist(motion.sample(actor['path'],t,'at'),motion.sample(actor['path'],u,'at'))*fps/stride
-                    if speed>.22 and all(motion.action_at(actor,x)['act']!='walk' for x in (t,u)):
+                    if speed>.22 and all(motion.action_at(actor,x)['act'] not in ('walk','run') for x in (t,u)):
                         sliding+=stride
                     else:sliding=0
                     if sliding>=ceil(.15*fps):break

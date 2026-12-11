@@ -19,7 +19,7 @@ def tangent(keys,d,fallback):
     x,z=along(keys,d-.045);y,w=along(keys,d+.045)
     return unit((y-x,0.,w-z),fallback)
 
-def foot(world,keys,d,phase,spacing,h,side,fallback,back=False):
+def foot(world,keys,d,phase,spacing,h,side,fallback,back=False,*,run=False):
     lead=spacing*phase
     q=(d+lead)/(2*spacing)
     cycle=floor(q);u=q-cycle
@@ -30,13 +30,15 @@ def foot(world,keys,d,phase,spacing,h,side,fallback,back=False):
         if back:f=mul(f,-1.)
         r=(f[2],0.,-f[0]);x+=side*.069*h*r[0];z+=side*.069*h*r[2]
         return x,world.path_support((x,z)),z
-    L=pin(base+spacing*.57)
-    if u<=.60:return L,True
-    R=pin(base+spacing*2.57)
-    e=ease((u-.60)/.40,'smooth')
+    stance=.45 if run else .60
+    length=.47 if run else .57
+    L=pin(base+spacing*length)
+    if u<=stance:return L,True
+    R=pin(base+spacing*(2.+length))
+    e=ease((u-stance)/(1.-stance),'smooth')
     arc=sin(e*pi)
     x,_,z=lerp(L,R,e)
-    y=L[1]*(1-e)+R[1]*e+.059*h*arc
+    y=L[1]*(1-e)+R[1]*e+(.118 if run else .059)*h*arc
     midpoint=world.path_support((x,z))
     if 0.<e<1. and y<midpoint+.009: y=midpoint+.009+.017*h*arc
     return (x,y,z),False
@@ -56,7 +58,8 @@ def orient_foot(world,actor,t,c,info,idx,spacing,h):
     mark=placed_foot(world,at,fallback,h,side)
     if info['walk_history'] and len(keys)>1:
         d=distance(keys,start)
-        before,fixed=foot(world,keys,d,idx,spacing,h,side,fallback,info.get('back',False))
+        before,fixed=foot(world,keys,d,idx,spacing,h,side,fallback,info.get('back',False),
+                          run=info.get('running',False))
         if fixed:mark=before
         else:
             settle=1. if turn else ease((t-start)/.18,'smooth')
@@ -104,12 +107,17 @@ def pose(world,design,actor,t,c,orientation=None):
         from .facing import to_vector
         fx=to_vector(orientation['body'])
     right=(fx[2],0.,-fx[0])
-    stride=actor.get('step_m',.235*h)
-    moving=act=='walk' and len(keys)>1
+    from .character_v3 import modern as enabled
+    modern=enabled(design)
+    running=act=='run'
+    recent_run=bool(orientation and orientation.get('running',False))
+    stride=actor.get('step_m',min(.58,.325*h) if running or recent_run else .235*h)
+    moving=act in ('walk','run') and len(keys)>1
     marks=[];locked=[]
     for phase,side in ((0.,-1.),(1.,1.)):
         if moving:
-            q,hold=foot(world,keys,current,phase,stride,h,side,fx,bool(orientation and orientation.get('back')))
+            q,hold=foot(world,keys,current,phase,stride,h,side,fx,bool(orientation and orientation.get('back')),
+                        run=running)
         elif orientation:
             q,hold=orient_foot(world,actor,t,c,orientation,int(phase),stride,h)
         else:
@@ -119,33 +127,53 @@ def pose(world,design,actor,t,c,orientation=None):
     from math import cos
     fade=min(1.,dist(sample(keys,t-.04,'at'),sample(keys,t+.04,'at'))/.065) if moving else 0.
     phase=current/(2*stride)*2*pi
-    root_upper=world.path_support(at,continuous=True)+h*(.464+.009*fade*cos(phase*2))
+    factor=.464+.009*fade*cos(phase*2)
+    if modern:
+        factor=.486+.005*fade*cos(phase*2)-.017*fade
+    if running:
+        factor=.470+.017*fade*cos(phase*2)
+    # Shift the load between bounds only in the upgraded illustrated rig.
+    # Do not move anchored terrain marks or author a synthetic motion during idle.
+    body_at=at
+    drive=fade*min(1.,dist(sample(keys,t-.035,'at'),sample(keys,t+.035,'at'))/(.13 if running else .052))
+    if modern and moving:
+        transfer=.015*h*drive*sin(phase)
+        body_at=(at[0]+right[0]*transfer,at[1]+right[2]*transfer)
+    root_upper=world.path_support(at,continuous=True)+h*factor
     # Calibrate hip height against currently planted feet before solving knees.
     limits=[]
     for j,(x0,y0,z0) in enumerate(marks):
-        xh=at[0]+right[0]*(-1 if j==0 else 1)*.06*h
-        zh=at[1]+right[2]*(-1 if j==0 else 1)*.06*h
+        xh=body_at[0]+right[0]*(-1 if j==0 else 1)*.06*h
+        zh=body_at[1]+right[2]*(-1 if j==0 else 1)*.06*h
         radius=sqrt(max(0.,(.455*h)**2-(x0-xh)**2-(z0-zh)**2))
         limits.append(y0+.038*h+radius)
-    hip=(at[0],min(root_upper,*limits),at[1])
+    hip=(body_at[0],min(root_upper,*limits),body_at[1])
     if orientation and orientation.get('turn') and not all(locked):
         q=marks[locked.index(True)]
         hip=(hip[0]+(q[0]-hip[0])*.14,hip[1],hip[2]+(q[2]-hip[2])*.14)
-    chest=V(V(hip,up(.282*h)),fx,.026*h*fade)
+    # Breath is a small lift of ribs; head and arm anchors travel together.
+    breath=(.0030*h*sin(t*2.12)*(1.-drive)) if modern else 0.
+    chest=V(V(hip,up(.282*h+breath)),fx,(.072 if running else .026)*h*fade)
     head=V(chest,up(.128*h))
+    if modern:
+        head=V(head,fx,-(.016 if running else .008)*h*drive)
+
     joints=dict(hip=hip,chest=chest,head=head,hips=[],shoulders=[],elbows=[],hands=[],knees=[],feet=[],
         heel_y=[],closed=False,laid=0.,f=fx,r=right,up=(0.,1.,0.),support=True,contact='terrain',view=face,
-        action=act,height=h,planted=locked)
+        action=act,height=h,planted=locked,drive=drive)
     for j,side in enumerate((-1.,1.)):
         foot_pos=marks[j]
         ankle=V(foot_pos,up(.038*h))
         a=V(hip,right,side*.060*h)
         k,_=chain(a,ankle,.239*h,.222*h,fx)
         shoulder=V(chest,right,side*.092*h)
-        z=(sin(phase)*side*.11*fade+.023)*h
+        swing=sin(phase-(.18 if modern else 0.))*side
+        shoulder=V(shoulder,fx,(-.017*swing*h*drive) if modern else 0.)
+        z=(swing*(.163 if running else .11)*fade+.023)*h
         if act=='call':
             hand=V(V(shoulder,fx,.076*h),up(.084*h if j==1 else -.27*h))
         elif act=='point' and j==1:hand=V(V(shoulder,fx,.262*h),up(-.062*h))
+        elif running:hand=V(V(shoulder,fx,z+.072*h),up(-(.218-.034*swing)*h))
         else:hand=V(V(shoulder,fx,z),up(-.266*h))
         elbow,hand=chain(shoulder,hand,.158*h,.147*h,mul(fx,-1))
         for key,value in dict(hips=a,shoulders=shoulder,elbows=elbow,hands=hand,knees=k,feet=ankle,heel_y=foot_pos[1]).items():

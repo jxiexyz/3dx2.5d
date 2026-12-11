@@ -67,7 +67,8 @@ actor/prop collision engine; maintain the rest of the walking and handling
 clearance yourself and watch the footage. Use this for fixed scenery.
 Carryable props use the separately documented world-space contact tracks,
 not both systems on the same item. Animated subparts can use existing part
-keys; review intermediate frames, not only their sampled bounds.
+keys; registered component placements can also use the same `room_anchor`.
+Review intermediate frames, not only their sampled bounds.
 
 ## Open-window light
 
