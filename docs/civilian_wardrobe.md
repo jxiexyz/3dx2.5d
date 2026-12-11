@@ -61,7 +61,7 @@ Add `carry_items` beside `shots` in the Three.js `treatment.json`. Each record a
 
 ## Give extras stable variation
 
-In an existing [crowd group](crowd.md), add up to six `looks`. A seeded profile is selected for each extra; a profile stays with that individual across cuts. An entry may change `hair`, `garment`, `shirt`, `bottom`, `shoe`, `pattern`, `face_shape`, `wardrobe`, and assign one `carry` spec (same kind, mount, size, parts and colors; no `id` or `owner`). Missing slots use the stock assortment; repeat a profile in several slots to make it more common. Up to three distinct look packs per world share the same atlas budget.
+In an existing [crowd group](crowd.md), add up to six `looks`. A seeded profile is selected for each extra; a profile stays with that individual across cuts. An entry may change `hair`, `garment`, `shirt`, `bottom`, `shoe`, `pattern`, `face_shape`, `wardrobe`, and assign one `carry` spec (same kind, mount, size, parts and colors; no `id` or `owner`). For Riso-specific limits and how to pin the original wardrobe art, see [the atlas family guide](crowd.md#pick-the-illustrated-family). Missing slots use the stock assortment; repeat a profile in several slots to make it more common. Up to three distinct look packs per world share the same atlas budget.
 
 Extras are lightweight articulated 2D animations with projected gear baked on their current pose. They are behind real foreground geometry but are not separate independently colliding prop meshes. Handheld piles and signs must go in separate groups; backpacks can coexist with peaceful signs where appropriate. Reserve any person who prominently displays, puts down or hands off an item for the featured cast.
 

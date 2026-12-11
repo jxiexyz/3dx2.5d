@@ -232,8 +232,8 @@ class Rig:
         return color
 
 
-def draw_reference(tile,world,design,actor,t,c,pose,mouth,keep,*,elapsed=None,wind=None,contacts=None):
-    warp=Rig(world,design,actor,t,c,pose,t if elapsed is None else elapsed,
+def draw_reference(tile,world,design,actor,t,c,pose,mouth,keep,*,elapsed=None,wind=None,contacts=None,rig_type=Rig):
+    warp=rig_type(world,design,actor,t,c,pose,t if elapsed is None else elapsed,
              world.data.get('wind',0.) if wind is None else wind,contacts)
     source=dict(pieces(warp.name,warp.key));head=dict(pieces(warp.name,warp.head_key))
     h=pose['height'];limb=lambda kind,i:[pose[k][i] for k in kind]

@@ -344,7 +344,7 @@ def speech_lips(tile,hf,scale,side,shape,skin,soft,ink,sw):
         tile.line([q(-.29,-lo*.52),q(.06,-lo*.65),q(.35,-lo*.47)],shade(skin,(140,77,71),.38),max(.45,sw*.42))
 
 
-def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,views=None,elapsed=None,wind=None):
+def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,views=None,elapsed=None,wind=None,painter=None):
     """Paint the original art, or return its separate rendered articulated layers."""
     m,event,age=joints(world,design,actor,t,c)
     if contacts:
@@ -372,7 +372,7 @@ def draw(image,c,p,world,design,actor,t,mouth=None,contacts=None,*,layers=False,
         planes.append((shot,nodes,front))
         tile.layer.paste((0,0,0,0),(0,0,*tile.layer.size))
     from . import manhwa_source, manhwa_v8, kampung_riso
-    painter=next((a for a in (kampung_riso,manhwa_v8,manhwa_source) if a.enabled(design)),None)
+    painter=painter or next((a for a in (kampung_riso,manhwa_v8,manhwa_source) if a.enabled(design)),None)
     if painter:
         painter.draw_reference(tile,world,design,actor,t,c,m,mouth,keep,elapsed=elapsed,wind=wind,
                                     contacts=contacts)

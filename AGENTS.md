@@ -14,7 +14,7 @@ Read [Start Here](START_HERE.md) and the [Production Bible](docs/production_bibl
 - For anchored trees and loose leaves/paper in the same gust, use the [native wind recipe](docs/three_wind.md); pick a dry origin, a direction, a landing and a steady camera.
 - For a single motivated detail-to-world or eye-line reveal, use the [continuous camera recipe](docs/continuous_take.md); bind a real target and authored cue, not a shake or a cut.
 - For a walking flashlight POV, use [a steady ground-relative eye and authored world-space cone](docs/walking_flashlight.md), not handheld camera noise or a screen mask.
-- For a crowd, use [native background extras](docs/crowd.md) with real spacing, depth and paths; keep the featured actors and character beats on their normal rigs.
+- For a crowd, use [native background extras](docs/crowd.md) with real spacing, depth and paths. New projects use the Riso extras atlas; keep or select legacy for unsupported garments. Keep the featured actors and character beats on their normal rigs.
 - For costume and normal civilian objects, use [wardrobe layers and physical carry mounts](docs/civilian_wardrobe.md); do not reassign an item per angle or copy one face across a town.
 - For [environmental lettering](docs/three_signage.md), author a real wood, wall or cloth surface first. Use world signage, not captions; check readable and naturally hidden angles and any back face.
 - New object or action? [Compose → register → implement](docs/extend_world.md): use a supported primitive first; register episode-local measured geometry/materials/sockets when reusable; implement and test an engine extension only if real mechanics are missing. Review both views instead of inventing payload fields.

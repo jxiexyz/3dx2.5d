@@ -71,10 +71,11 @@ def stage():
     return cast,[first,second],dict(shots=[s1,s2],audio=[],crowds=crowds)
 
 
-def author(ep):
+def author(ep, art='legacy'):
     if not untouched_story(ep):raise ValueError('use a fresh episode from main.py init')
     p={**json_read(ROOT/'configs/campaign.json'),'renderer':'threejs','fps':24,'captions':'off'}
     c,w,t=stage()
+    p['crowd_art']=art
     for label,value in [('project',p),('cast',c),('worlds',w),('treatment',t)]:
         write(ep/(label+'.json'),value)
     (ep/'story.md').write_text('# Warga di Balai\n\nDi halaman pos, warga berkumpul ketika lampu menyala. Dalam contoh kedua, warga berjalan tertib di lapangan dengan beberapa plakat tanpa logo. Raka tetap jadi fokus di depan; tak ada bentrok.\n',encoding='utf-8')
@@ -83,4 +84,5 @@ def author(ep):
 if __name__=='__main__':
     cmd=argparse.ArgumentParser(description=__doc__)
     cmd.add_argument('--episode',required=True)
-    q=cmd.parse_args();author(episode(q.episode))
+    cmd.add_argument('--art',choices=('legacy','kampung_riso'),default='legacy')
+    q=cmd.parse_args();author(episode(q.episode),q.art)

@@ -38,8 +38,8 @@ class Renderer:
         self.doors=door.Track(treatment,project['fps'],self.worlds) if treatment and any(w.doors for w in self.worlds.values()) else None
         self.carry=carry.Registry.compile(treatment or {})
         if treatment and treatment.get('crowds'):
-            from .crowd import group_table
-            self.crowds=group_table(self.worlds,treatment)
+            from .crowd import LEGACY,group_table
+            self.crowds=group_table(self.worlds,treatment,project.get('crowd_art',LEGACY))
         else:self.crowds={}
         names=set(json_read(ROOT/'configs'/'palettes.json'))
         self.palettes={name:palette(name) for name in names}

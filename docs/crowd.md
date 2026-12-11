@@ -6,6 +6,31 @@ Use optional extras to suggest an active village, a peaceful public march, or re
 
 Extras sample the existing illustrated rig. The renderer places them at real world positions in an instanced sprite batch and adds small, ground-following contact shadows. Real walls and the cast can hide them. They have front/profile/rear art, seeded stature and clothes, and distance-driven gait phases. This is not full locomotion IK, crowd simulation, dialogue, or choreography for violence. No weapons or campaign marks are generated. The extras do not appear in water reflections or receive local flashlight light.
 
+## Pick the illustrated family
+
+New projects made with `init` set `project.json → crowd_art` to `kampung_riso`.
+A previous project without that field keeps its original extras, even if its
+featured cast already uses Riso. Add `"art": "kampung_riso"` to one group to try
+it there, or set the project default to change all unpinned groups. Explicit
+`"art": "legacy"` stays on the original atlas. No crowd is created or moved by
+this choice.
+
+Riso backgrounds use six stable profiles derived from the same two illustrated
+families as the featured cast: deliberately varied face width and lids, body
+build, complexion, short or long hair (including gray), muted plain clothes,
+optional stock sash, and sandals. They use the existing front/profile/rear atlas
+and retain the old group motion and world grounding. They are not six separately
+drawn NPC bodies. One Riso pack in a world gets a 2× stamp for cleaner medium
+distance edges; when combining packs they use the existing total atlas budget.
+Use an ordinary named actor for closeups, dialogue or hero actions.
+
+For Riso `looks`, use `hair` (`crop`, `short_part`, `short_wave`, or `long`),
+`face_shape`, `shirt`, `bottom`, `shoe`, and `carry` to customize a seeded profile.
+Use `art: legacy` for headwear, scarves/tied hair, outer layers, patterned
+garments, shorts or skirts. The planner rejects unsupported Riso combinations
+rather than silently repainting them incorrectly. Everyday carries and plain
+peaceful signs keep their existing mount and separation rules in both families.
+
 ## Author groups
 
 Select the Three.js renderer. Add `crowds` at the top level of `treatment.json`, alongside `shots` and `audio`. New groups do not change previous episodes unless authored. Each group belongs to one authored `world`, with time in **episode seconds**; changing camera angle does not reset their positions.
@@ -35,6 +60,7 @@ Select the Three.js renderer. Add `crowds` at the top level of `treatment.json`,
       "seed": 676,
       "variation": 0.93,
       "wardrobe": "earth",
+      "art": "kampung_riso",
       "keep_clear": [
         "front_lane"
       ],
@@ -93,11 +119,14 @@ Select the Three.js renderer. Add `crowds` at the top level of `treatment.json`,
 ## Run the example
 
 ```sh
-python main.py init --episode crowd_proof
-python -m examples.three_crowd_story --episode crowd_proof
+python main.py init --episode crowd_proof --renderer threejs
+python -m examples.three_crowd_story --episode crowd_proof --art kampung_riso
 python main.py plan --episode crowd_proof
 python main.py review --episode crowd_proof
-python main.py render --proxy --episode crowd_proof
+python main.py contact-sheet --episode crowd_proof
 ```
 
-The first shot places villagers behind a featured resident at dusk. The second uses a different public space, with a peaceful march in daylight. The proof is silent. Use the ordinary approval, native render and full-decode workflow for a final export.
+The first shot places villagers behind a featured resident at dusk. The second uses a different public space, with a peaceful march in daylight. The contact sheet is a still review, not a motion test. Choose `--art legacy`
+for the older atlas; the example keeps the same featured cast and group
+positions. Use the ordinary approval, native render and full-decode workflow
+for a final export.

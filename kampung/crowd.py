@@ -17,6 +17,8 @@ TW,TH,BASE,PIXELS,COLS=86,144,126,66,18
 POSES=16  # idle 2, walk 6; repeat with pinned plain placard
 FACES=('front','right','rear','left')
 MODE=('residents','peaceful_march','disperse')
+LEGACY='legacy'
+RISO='kampung_riso'
 WARDROBES={'village':('#6b7b69','#8f7260','#6b7c8a','#897b55','#8f756c','#756f88'),
            'earth':('#77644b','#8b7659','#5f6e61','#8f7467','#7d7960','#555d59'),
            'muted':('#676f66','#776f67','#637178','#746d62','#7a6b66','#6e6b72')}
@@ -63,12 +65,13 @@ def transfer(g,t):
 
 
 class Group:
-    def __init__(self,g,w):
-        self.g=g;self.world=w
+    def __init__(self,g,w,default_art=LEGACY):
+        self.g=g;self.world=w;self.art=g.get('art',default_art)
         stock=g.get('wardrobe','village')
         custom=json.dumps(g.get('looks',[]),sort_keys=True,separators=(',',':'))
         self.var=stock if custom=='[]' else stock+'_'+hashlib.sha256(custom.encode()).hexdigest()[:16]
-        self.pack=(self.var,stock,custom)
+        if self.art==RISO:self.var=RISO+':'+self.var
+        self.pack=(self.var,stock,custom,self.art)
         self.people=tuple(extras(g))
         self.orient=facing.to_vector(g.get('heading',0.))
         self.label=f"{w.data['id']}/{g['id']}.crowd"
@@ -127,8 +130,9 @@ class Group:
             yield [*foot,height,self.var,e.style,face,pose,min(.45,max(-.45,gx)),min(.45,max(-.45,gz))]
 
 
-def group_table(worlds,treatment):
-    return {k:tuple(Group(g,w) for g in treatment.get('crowds',()) if g['world']==k) for k,w in worlds.items()}
+def group_table(worlds,treatment,default_art=LEGACY):
+    return {k:tuple(Group(g,w,default_art) for g in treatment.get('crowds',()) if g['world']==k)
+            for k,w in worlds.items()}
 
 
 def guard(g,at):
@@ -175,6 +179,7 @@ def verify(project,cast,worlds,treatment,world_cache):
     if project.get('renderer')!='threejs':raise ValueError('crowds require project.renderer: threejs')
     from .world import World
     ids=set(); used={}; spans={};packs={};clock=0.;fps=project['fps']
+    default_art=project.get('crowd_art',LEGACY)
     for s in treatment['shots']:
         length=round(s['duration']*fps)/fps
         if s['type']!='black':spans.setdefault(s['world'],[]).append((clock,clock+length,s))
@@ -195,10 +200,13 @@ def verify(project,cast,worlds,treatment,world_cache):
                 raise ValueError(f'{name}.crowd: start at zero offset, use increasing episode times within the cut')
         elif g['mode']=='disperse':raise ValueError(f'{name}.crowd: author travel keys for dispersal')
         if k not in world_cache:world_cache[k]=World(worlds[k])
-        group=Group(g,world_cache[k])
+        group=Group(g,world_cache[k],default_art)
         packs.setdefault(k,set()).add(group.var)
-        if len(packs[k])>3:raise ValueError(f'{k}.crowd: reuse at most three distinct wardrobe packs in a world')
+        if len(packs[k])>3:raise ValueError(f'{k}.crowd: reuse at most three distinct art/wardrobe packs in a world')
         for i,look in enumerate(g.get('looks',[])):
+            if group.art==RISO:
+                from .crowd_riso import check_look
+                check_look(look,f'{name}.crowd look {i+1}')
             if gear:=look.get('carry'):
                 from .carry import verify_item,HANDS
                 verify_item(gear,f'{name}.crowd look {i+1}')
@@ -206,7 +214,7 @@ def verify(project,cast,worlds,treatment,world_cache):
                     raise ValueError(f'{name}.crowd: separate handheld gear and signs into different groups')
         if not set(g.get('keep_clear',())).issubset({q['id'] for q in worlds[k].get('paths',())}):
             raise ValueError(f'{name}.crowd: unknown keep_clear route')
-    groups=group_table(world_cache,treatment)
+    groups=group_table(world_cache,treatment,default_art)
     for k in used:
         gs=groups[k]
         for start,end,s in spans[k]:
@@ -231,15 +239,23 @@ def verify(project,cast,worlds,treatment,world_cache):
 
 
 class _Stage:
+    data={}
+    weather=None
+
     def path_support(self,at,continuous=False):return 0.
 
 
 class _Orthographic:
-    width=TW;height=TH;eye=(0.,1.44,-8.)
+    eye=(0.,1.44,-8.)
     basis=(0.,1.,8.)
-    def point(self,q):return TW*.5+q[0]*PIXELS,BASE-q[1]*PIXELS
+
+    def __init__(self,scale=1):
+        self.width=TW*scale; self.height=TH*scale
+        self.base=BASE*scale; self.density=PIXELS*scale
+
+    def point(self,q):return self.width*.5+q[0]*self.density,self.base-q[1]*self.density
     def depth(self,q):return q[2]+8.
-    def pixels(self,q):return PIXELS
+    def pixels(self,q):return self.density
 
 
 def _design(style,wardrobe):
@@ -257,16 +273,23 @@ def _design(style,wardrobe):
         shoe='#4b423c',pattern='plain',brow_shape='straight',blink_offset=style*23)
 
 
-def _draw_stamp(p,style,wardrobe,face,pose,look=None):
+def _draw_stamp(p,style,wardrobe,face,pose,look=None,*,art=LEGACY,scale=1):
     from . import character_art
     from .style import tint
-    c=_Orthographic();world=_Stage();design=_design(style,wardrobe)
-    look=look or {}
-    design.update({k:v for k,v in look.items() if k!='carry'})
+    c=_Orthographic(scale);world=_Stage();design=_design(style,wardrobe)
+    look=look or {}; painter=None
+    if art==RISO:
+        from . import crowd_riso
+        design=crowd_riso.design(design,style,wardrobe,look,WARDROBES[wardrobe][style])
+        painter=crowd_riso
+    else:
+        design.update({k:v for k,v in look.items() if k!='carry'})
     gear=look.get('carry')
     if gear:
         from .carry import rig_mounts,stamp_gear
         design['_carry_mounts']=rig_mounts([gear])
+        if art==RISO and gear['mount'] in ('left_hand','right_hand'):
+            design['_hand_mounts']=(gear['mount'],)
     angle=[180.,90.,0.,-90.][face]
     side=FACES[face]
     dx,_,dz=facing.to_vector(angle)
@@ -279,8 +302,8 @@ def _draw_stamp(p,style,wardrobe,face,pose,look=None):
     pose_mode='walk' if walks else ('look' if pose%8==1 else 'idle')
     actor=dict(id='atlas',heading=angle,path=path,contact='terrain',step_m=.35,
                acting=[dict(t=0.,act=pose_mode,face=side,glance=18. if pose_mode=='look' else 0.)])
-    im=Image.new('RGBA',(TW,TH),(0,0,0,0))
-    character_art.draw(im,c,p,world,design,actor,t,views=(side,side))
+    im=Image.new('RGBA',(c.width,c.height),(0,0,0,0))
+    character_art.draw(im,c,p,world,design,actor,t,views=(side,side),painter=painter)
     if gear:
         m,_,_=character_art.joints(world,design,actor,t,c)
         obj,depth=stamp_gear(c,p,world,gear,design,m)
@@ -290,7 +313,7 @@ def _draw_stamp(p,style,wardrobe,face,pose,look=None):
             im=Image.alpha_composite(im,obj)
             if gear['mount'] in ('left_hand','right_hand'):
                 i=0 if gear['mount']=='left_hand' else 1
-                x,y=c.point(m['hands'][i]);r=1.55
+                x,y=c.point(m['hands'][i]);r=1.55*scale
                 ImageDraw.Draw(im).ellipse((x-r,y-r,x+r,y+r),fill=tint(design['skin'],p['ink'],.30 if p.get('night') else .13))
     if pose>=8:
         # Plain, compact readable cardboard, with real hand-contact from the
@@ -298,26 +321,27 @@ def _draw_stamp(p,style,wardrobe,face,pose,look=None):
         m,_,_=character_art.joints(world,design,actor,t,c)
         hand=min(m['hands'],key=c.depth);x,y=c.point(hand)
         canvas=ImageDraw.Draw(im)
-        y-=2.
+        y-=2.*scale
         tone=tint('#ac997b',p['ink'],.28 if p.get('night') else .10)
         edge=tint(tone,p['ink'],.45)
-        sign_width=24 if side in ('front','rear') else 13
-        board=[(x-sign_width*.5-2,y-30),(x+sign_width*.5-1,y-30.9),(x+sign_width*.5+1,y-16),
-              (x-sign_width*.5-1,y-15.)]
-        canvas.line((x,y-23,x,y+4),fill=edge,width=2)
-        canvas.polygon(board,fill=tone,outline=edge)
+        sign_width=(24 if side in ('front','rear') else 13)*scale
+        board=[(x-sign_width*.5-2*scale,y-30*scale),(x+sign_width*.5-scale,y-30.9*scale),
+               (x+sign_width*.5+scale,y-16*scale),(x-sign_width*.5-scale,y-15.*scale)]
+        canvas.line((x,y-23*scale,x,y+4*scale),fill=edge,width=2*scale)
+        canvas.polygon(board,fill=tone,outline=edge,width=scale)
         if side!='rear':
-            canvas.line((x-sign_width*.27,y-24,x+sign_width*.19,y-24.2),fill=edge,width=2)
-            canvas.line((x-sign_width*.20,y-20,x+sign_width*.29,y-20.4),fill=edge,width=1)
+            canvas.line((x-sign_width*.27,y-24*scale,x+sign_width*.19,y-24.2*scale),fill=edge,width=2*scale)
+            canvas.line((x-sign_width*.20,y-20*scale,x+sign_width*.29,y-20.4*scale),fill=edge,width=scale)
         # Repaint the real grip as a small cap over the sign stick.
-        r=2.;skin=tint(design['skin'],p['ink'],.20)
+        r=2.*scale;skin=tint(design['skin'],p['ink'],.20)
         canvas.ellipse((x-r,y-r,x+r,y+r),fill=skin)
     return im
 
 
 def atlas(palette_name,wardrobes,signs):
     # The unconfigured crowd uses the same deterministic presets as before.
-    packs=tuple(sorted((x,x,'[]') if isinstance(x,str) else x for x in wardrobes))
+    packs=tuple(sorted((x,x,'[]',LEGACY) if isinstance(x,str) else (*x,LEGACY) if len(x)==3 else x
+                       for x in wardrobes))
     return _atlas(palette_name,packs,signs)
 
 
@@ -327,15 +351,21 @@ def _atlas(name,wardrobes,signs):
     from .three_illustration import png
     p=palette(name)
     cols=(COLS,30,43)[len(wardrobes)-1]
-    sheet=Image.new('RGBA',(cols*TW,math.ceil(len(wardrobes)*STYLES*4*POSES/cols)*TH),(0,0,0,0))
-    for group,(_,wardrobe,payload) in enumerate(wardrobes):
+    # One Riso pack uses the sharp 2x artwork in the approved sheet. Mixed
+    # worlds stay inside the original atlas budget and never scale all packs up.
+    scale=2 if len(wardrobes)==1 and wardrobes[0][3]==RISO else 1
+    width,height=TW*scale,TH*scale
+    sheet=Image.new('RGBA',(cols*width,math.ceil(len(wardrobes)*STYLES*4*POSES/cols)*height),(0,0,0,0))
+    for group,(_,wardrobe,payload,art) in enumerate(wardrobes):
         looks=json.loads(payload)
         for style in range(STYLES):
             for face in range(4):
                 for pose in range(POSES if signs else 8):
                     n=((group*STYLES+style)*4+face)*POSES+pose
-                    sheet.paste(_draw_stamp(p,style,wardrobe,face,pose,looks[style] if style<len(looks) else None),((n%cols)*TW,(n//cols)*TH))
-    return dict(png=png(sheet),width=sheet.width,height=sheet.height,tile=[TW,TH],columns=cols,
+                    look=looks[style] if style<len(looks) else None
+                    sheet.paste(_draw_stamp(p,style,wardrobe,face,pose,look,art=art,scale=scale),
+                                ((n%cols)*width,(n//cols)*height))
+    return dict(png=png(sheet),width=sheet.width,height=sheet.height,tile=[width,height],columns=cols,
                 basis=[TW/(PIXELS*1.66),TH/(PIXELS*1.66),BASE/TH],wardrobes=[q[0] for q in wardrobes])
 
 
@@ -345,7 +375,7 @@ def audit(project,cast,worlds,treatment):
     from .zoom import view
     raw=treatment['crowds']
     stages={k:World(worlds[k]) for k in {g['world'] for g in raw}}
-    table=group_table(stages,treatment); fps=project['fps']
+    table=group_table(stages,treatment,project.get('crowd_art',LEGACY)); fps=project['fps']
     out=[];warn=[];on=0.
     for s in treatment['shots']:
         duration=round(s['duration']*fps)/fps
@@ -357,7 +387,7 @@ def audit(project,cast,worlds,treatment):
                 values=[row for g in gs for row in g.sample(c,on+t)]
                 peak=max((c.pixels(row[:3])*row[3]/1920 for row in values),default=0.)
                 rows.append(dict(t=round(t,3),projected_count=len(values),largest_fraction=round(peak,3)))
-            out.append(dict(shot=s['id'],groups=[dict(id=g.g['id'],mode=g.g['mode'],count=len(g.people))
+            out.append(dict(shot=s['id'],groups=[dict(id=g.g['id'],mode=g.g['mode'],count=len(g.people),art=g.art)
                                                   for g in gs],
                             samples=rows,limits='Candidate bodies only; scene depth can hide some. Use a featured actor rig for close acting.'))
             if any(row['largest_fraction']>.31 for row in rows):
