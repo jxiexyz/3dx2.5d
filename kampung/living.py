@@ -66,7 +66,7 @@ def audit(st, data, bound, required, issue, *, empty_landing_vo=()):
     scheduled={q['id']:q for q in schedule}
     shots=treat['shots']
     shot_scene={q:s['id'] for s in st['scenes'].values() for q in s.get('shots',())}
-    props=hand_continuity.Track(treat,fps,raw)
+    props=hand_continuity.Track(treat,fps,raw,cast)
     doors=door.Track(treat,fps,world)
     present={s['id']:{a['id']:a for a in s['actors']} for s in shots}
 

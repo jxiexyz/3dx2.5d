@@ -157,7 +157,7 @@ def verify(project,cast,treat,worlds,raw_worlds):
     from .hand_continuity import Track as Props
     from . import ghost
     fps=project['fps'];track=Track(treat,fps,worlds)
-    prop=Props(treat,fps,raw_worlds) if treat.get('continuity',{}).get('props') else None
+    prop=Props(treat,fps,raw_worlds,cast) if treat.get('continuity',{}).get('props') else None
     previous_world=None;previous={}
     for id,(offset,n,s) in track.offsets.items():
         old={}

@@ -115,6 +115,14 @@ def joints(world,design,actor,t,c):
             wrist=V(V(V(s,up(-h*.175)),f,.142*h),r,(-1 if j else 1)*h*.04)
             el,wr=chain(s,wrist,h*.158,h*.147,mul(f,-1))
             m['elbows'][j]=el;m['hands'][j]=wr
+    if actor.get('_mount'):
+        from .ride import pose as ride_pose
+        m=ride_pose(m,design,actor)
+        body_theta=facing.relative(c,m['hip'][::2],facing.from_vector(m['f'][0],m['f'][2]))
+        m.update(body_yaw=facing.from_vector(m['f'][0],m['f'][2]),
+                 head_yaw=facing.from_vector(m['f'][0],m['f'][2]),
+                 body_angle=body_theta,head_angle=body_theta,
+                 view=facing.face_label(body_theta),head_view=facing.face_label(body_theta))
     if character_v3.modern(design):
         m['perception']=character_v2.perception(actor.get('expression_keys',()),t)
         m['liveness']=min(1.,m.get('drive',0.))

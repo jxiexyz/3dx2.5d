@@ -39,6 +39,7 @@
   },
   "type": "object",
   "properties": {
+    "rides":{"type":"array","items":{"type":"object","properties":{"world":{"$ref":"#/$defs/crowd_id"},"object":{"$ref":"#/$defs/crowd_id"},"actor":{"$ref":"#/$defs/crowd_id"},"board":{"type":"array","items":{"type":"number","minimum":0,"maximum":7200},"minItems":2,"maxItems":2},"mounts":{"type":"object","properties":{"seat":{"$ref":"#/$defs/crowd_id"},"hand_left":{"$ref":"#/$defs/crowd_id"},"hand_right":{"$ref":"#/$defs/crowd_id"},"foot_left":{"$ref":"#/$defs/crowd_id"},"foot_right":{"$ref":"#/$defs/crowd_id"}},"additionalProperties":false,"required":["seat","hand_left","hand_right","foot_left","foot_right"]},"ground":{"type":"array","items":{"$ref":"#/$defs/crowd_id"},"minItems":2,"maxItems":4,"uniqueItems":true},"lean":{"type":"number","minimum":0.035,"maximum":0.19},"route":{"type":"array","items":{"type":"object","properties":{"t":{"type":"number","minimum":0,"maximum":7200},"at":{"$ref":"#/$defs/crowd_xz"},"heading":{"type":"number","minimum":-180,"maximum":180},"ease":{"enum":["linear","smooth"]}},"additionalProperties":false,"required":["t","at","heading"]},"minItems":2,"maxItems":48},"wheels":{"type":"array","items":{"type":"object","properties":{"parts":{"type":"array","items":{"$ref":"#/$defs/crowd_id"},"minItems":1,"maxItems":22,"uniqueItems":true},"pivot":{"type":"array","items":{"type":"number","minimum":-3,"maximum":3},"minItems":3,"maxItems":3},"radius_m":{"type":"number","minimum":0.12,"maximum":1.25}},"additionalProperties":false,"required":["parts","pivot","radius_m"]},"minItems":1,"maxItems":4}},"additionalProperties":false,"required":["world","object","actor","board","mounts","ground","route"]},"minItems":1,"maxItems":8},
     "carry_items": {"type":"array","maxItems":24,"items":{"$ref":"#/$defs/hero_gear"}},
     "crowds": {
       "type":"array","maxItems":12,
@@ -1310,6 +1311,7 @@
                 "minItems": 1,
                 "maxItems": 80
               },
+              "driver":{"enum":["keyed","hand"]},"carry_height":{"type":"number","minimum":-0.30,"maximum":0.09},"carry_blend":{"type":"number","minimum":0.24,"maximum":0.6},
               "grips": {
                 "type": "array",
                 "items": {
@@ -1319,6 +1321,7 @@
                       "type": "string",
                       "pattern": "^[a-z][a-z0-9_-]{0,48}$"
                     },
+                    "socket":{"$ref":"#/$defs/crowd_id"},
                     "at": {
                       "type": "array",
                       "items": {
@@ -1330,10 +1333,8 @@
                       "maxItems": 3
                     }
                   },
-                  "required": [
-                    "id",
-                    "at"
-                  ],
+                  "required": ["id"],
+                  "oneOf":[{"required":["at"]},{"required":["socket"]}],
                   "additionalProperties": false
                 },
                 "minItems": 1,

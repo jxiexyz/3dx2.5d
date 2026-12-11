@@ -49,7 +49,7 @@ function softTerrainNormals(g) {
   }
 }
 
-function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env=null,ground=false) {
+function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env=null,ground=false,objectFinish=false) {
   const M=env?.look?T.MeshLambertMaterial:T.MeshBasicMaterial;
   const mat=new M({vertexColors:true,side:T.DoubleSide});
   const size=Math.min(lamps.length,MAX_LIGHTS);
@@ -59,7 +59,8 @@ function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env
   const joints=look && ground && look.contact ? (env.contacts??[]) : [];
   const organic=look?.material ?? 0;
   const design=env?.materialDesign;
-  mat.customProgramCacheKey=()=>`metric:${size}:${!!soil}:${fabric}:${!!torch}:${terrain}:${count}:${!!look}:${joints.length}:${!!organic}:${ground}:${!!design}`;
+  const finish=Boolean(design||objectFinish);
+  mat.customProgramCacheKey=()=>`metric:${size}:${!!soil}:${fabric}:${!!torch}:${terrain}:${count}:${!!look}:${joints.length}:${!!organic}:${ground}:${!!design}:${objectFinish}`;
   mat.onBeforeCompile=s=>{
     const lights=slots.map(l=>new T.Vector4(...l.pos,l.radius));
     const planes=slots.map(l=>l.wall ? new T.Vector4(...l.normal,-new T.Vector3(...l.wall).dot(new T.Vector3(...l.normal))) :
@@ -92,16 +93,16 @@ function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env
     if(design)s.uniforms.stageCool={value:design.shade};
     if(soil) s.uniforms.metricSoil={value:new T.Vector3(soil.scale??1,soil.seed??1,soil.contrast??.48)};
     s.vertexShader=`varying vec3 metricPoint;
-      ${design?'attribute vec3 stageFinish; varying vec3 artMaterial;':''}
+      ${finish?'attribute vec3 stageFinish; varying vec3 artMaterial;':''}
       ${torch?'attribute float receiver; varying float wallReceiver;':''}
       ${fabric?'attribute float woven; varying float metricWoven; varying vec2 metricUv;':''}\n`+s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
                   metricPoint=position;
-                  ${design?'artMaterial=stageFinish;':''}
+                  ${finish?'artMaterial=stageFinish;':''}
                   ${torch?'wallReceiver=receiver;':''}
                   ${fabric?'metricWoven=woven;metricUv=uv;':''}`);
     s.fragmentShader=`varying vec3 metricPoint;
-      ${design?'varying vec3 artMaterial; uniform float stageCool;':''}
+      ${finish?'varying vec3 artMaterial;':''} ${design?'uniform float stageCool;':''}
       ${torch?'varying float wallReceiver; uniform vec4 torchHit[2]; uniform vec2 torchMixer[2];':''}
       ${fabric?'varying float metricWoven; varying vec2 metricUv;':''}
       ${size?`uniform vec4 metricLight[${size}]; uniform vec4 metricWall[${size}];
@@ -113,6 +114,21 @@ function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env
       uniform vec4 winPlane[${count}],winBox[${count}]; uniform vec2 winRight[${count}];`:''}
 
       \n`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        ${objectFinish?`if(artMaterial.x>=20.5){
+          // Matte, deliberately broad face response. Shorthand stylization,
+          // not procedural grain or translucid/raytraced surface physics.
+          vec3 localFace=normalize(cross(dFdx(metricPoint),dFdy(metricPoint)));
+          float rise=abs(localFace.y), face=abs(dot(localFace,normalize(vec3(.42,.75,.51))));
+          float v=0.;
+          if(artMaterial.x>31.5) v=.12*(rise-.47);                  // fabric
+          else if(artMaterial.x>30.5) v=.20*pow(face,2.)-.049;      // tinted glass
+          else if(artMaterial.x>29.5) v=.18*pow(face,2.)-.036;      // steel
+          else if(artMaterial.x>28.5) v=.035*(rise-.60)-.024;       // rubber
+          else if(artMaterial.x>27.5) v=.15*pow(face,2.)-.035;      // painted enamel
+          else if(artMaterial.x>25.5&&artMaterial.x<26.5) v=.13*pow(face,2.)-.035; // plastic
+          else v=.12*(rise-.40);                                  // opaque coarse materials
+          diffuseColor.rgb*=1.+v*artMaterial.y;
+        }`:''}
         ${fabric?`if (metricWoven>.5) {
           vec2 panel=metricUv*2.;
           vec2 d=fwidth(panel);
@@ -187,7 +203,7 @@ function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env
       // marked triangles. Plastic keeps a little rounded facet sheen, not
       // transparency, and fine detail fades when its footprint gets small.
       s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-        if(artMaterial.x>.5){
+        if(artMaterial.x>.5&&artMaterial.x<20.5){
           vec3 q=metricPoint;
           vec3 plane=abs(normalize(cross(dFdx(q),dFdy(q))));
           float detail=1.-smoothstep(.036,.185,max(length(dFdx(q)),length(dFdy(q))));
@@ -215,7 +231,7 @@ function material(lamps, soil, fabric, torch=null, terrain=false, windows=[],env
         }
       `);
       s.fragmentShader=s.fragmentShader.replace('vec3 outgoingLight = reflectedLight.directDiffuse',
-        `if(artMaterial.x>.5) reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.74,.90,1.14),stageCool*.65);
+        `if(artMaterial.x>.5&&artMaterial.x<20.5) reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.74,.90,1.14),stageCool*.65);
         vec3 outgoingLight = reflectedLight.directDiffuse`);
     }
   };
@@ -299,7 +315,7 @@ export function buildSurfaces(root,data) {
   const glowing=data.palette.night ? lamps : [];
   const torch={hit:[new T.Vector4(),new T.Vector4()],mix:[new T.Vector2(),new T.Vector2()]};
   const env=data.metric.environment;
-  const regular=material(glowing,null,true,torch,false,data.metric.windows,env);
+  const regular=material(glowing,null,true,torch,false,data.metric.windows,env,false,data.metric.objectFinish);
   const ground=material(glowing,nativeEarth?null:data.data.earth_material??null,false,null,false,[],env,true);
   function mount(rows,mat,casts=false,soft=false) {
     const shape=geometry(rows);

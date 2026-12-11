@@ -37,7 +37,7 @@ def verify(project,cast,raw,treat):
     from .world import World
     fps=project['fps'];index,_=cut_sound.clock(treat['shots'],fps)
     worlds={k:World(v) for k,v in raw.items()}
-    leaves=door.Track(treat,fps,worlds); props=hand_continuity.Track(treat,fps,raw)
+    leaves=door.Track(treat,fps,worlds); props=hand_continuity.Track(treat,fps,raw,cast)
     for shot,(first,n,s) in index.items():
         w=worlds[s['world']]
         active=[a for a in s['actors'] if a.get('gestures')]

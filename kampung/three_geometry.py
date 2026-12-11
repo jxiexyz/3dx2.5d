@@ -4,7 +4,7 @@ from copy import copy
 from dataclasses import replace
 from . import bilik, bilik_art, composition, door_art, dressing_art, earth, furniture, landform_art, place, timber, timber_art
 from .style import colour, tint
-from . import three_ground, environment_materials
+from . import three_ground, environment_materials, object_materials
 
 ENCLOSURES = set(timber.ENCLOSURES)
 STATIC = {'practical', *ENCLOSURES, 'bench', 'chair', 'bed', 'outcrop'}
@@ -70,7 +70,9 @@ def authored(world,obj,p,elapsed):
             lines.append([pts,color,part.get('stroke',.023)])
         else:
             shade=(0.,.17,0.,.25,.10,.26)[side] if k=='box' else 0.
-            finish=swatch.stamp(obj['id']+'/'+swatch.name) if swatch else None
+            finish=swatch.stamp(obj['id']+'/'+swatch.name) if swatch else (
+                object_materials.stage(part['finish'],p.get('night',False))
+                if 'finish' in part else None)
             rows.append(face(pts,tint(color,p['ink'],shade),finish=finish))
     return rows,lines
 
@@ -207,7 +209,7 @@ def geometry(world,p,tracked=()):
         env['growth']=[{**g,**{k:v.color for k,v in plan.targets.get(g['group'],{}).items() if k in ('leaf','stem')}}
                        for g in e.growth]
     soil_tone=earth.tone(soil,p) if soil is not None else p['soil']
-    return dict(environment=env,terrainTone=soil_tone,signs=signs,surface=surface,terrain=terrain,lines=lines,lamps=lamps,tufts=tufts,architecture=bool(world.decks),
+    return dict(environment=env,objectFinish=object_materials.has_finish(w),terrainTone=soil_tone,signs=signs,surface=surface,terrain=terrain,lines=lines,lamps=lamps,tufts=tufts,architecture=bool(world.decks),
                 upland=bool(world.landform and world.landform.terrain),water=lake,metricPath=bool(world.landform),
                 nativeEarth=native_earth,earthFaces=earth_faces,verges=verges,grassBlades=grass_blades,
                 windows=world.window_lights, debris=world.debris.visual() if world.debris else (),

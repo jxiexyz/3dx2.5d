@@ -1,0 +1,19 @@
+{
+  "lagoon_enamel": {"family":"enamel","color":"#4b8390"},
+  "indigo_enamel": {"family":"enamel","color":"#566c99"},
+  "oxide_enamel": {"family":"enamel","color":"#98564d"},
+  "leaf_enamel": {"family":"enamel","color":"#688b71"},
+  "warm_ivory_enamel": {"family":"enamel","color":"#e0dace"},
+  "graphite_rubber": {"family":"rubber","color":"#292d30"},
+  "gray_rubber": {"family":"rubber","color":"#4c4f53"},
+  "dull_steel": {"family":"steel","color":"#9ba6ad"},
+  "blue_steel": {"family":"steel","color":"#566d79"},
+  "smoked_steel": {"family":"steel","color":"#3e4b54"},
+  "ice_glass": {"family":"glass","color":"#aed0d4"},
+  "olive_glass": {"family":"glass","color":"#9bbda4"},
+  "amber_glass": {"family":"glass","color":"#d5af6a"},
+  "cream_canvas": {"family":"fabric","color":"#d0c5af"},
+  "indigo_canvas": {"family":"fabric","color":"#627a96"},
+  "moss_canvas": {"family":"fabric","color":"#67795f"},
+  "dried_rose_canvas": {"family":"fabric","color":"#a98187"}
+}

@@ -109,6 +109,9 @@ def shadows(world,pose,stage,t,design):
             if abs(h0-y)>.065:h0=y-.001
             steps.append((u,h0+.008,v))
         rows.append(dict(center=(x,y+.008,z),rim=steps,alpha=weight))
+    if stage.get('_ride_ground'):
+        from .ride import contact_shadows
+        rows.extend(contact_shadows(world,stage['_ride_ground']))
     return rows
 
 

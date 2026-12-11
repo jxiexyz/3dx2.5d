@@ -19,7 +19,7 @@ def issues(project,cast,worlds,treat,schedule=None):
     shots=treat['shots']
     karaoke=project.get('caption_style')==KARAOKE
     from .hand_continuity import Track
-    track=Track(treat,project['fps'],worlds) if treat.get('continuity',{}).get('props') else None
+    track=Track(treat,project['fps'],worlds,cast) if treat.get('continuity',{}).get('props') else None
     caption_bridge={}
     for row in schedule or ():
         plan=row.get('caption_spans',[])

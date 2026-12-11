@@ -2,6 +2,8 @@
 
 Start from what the shot needs: where the object stands, who can approach it, what the audience must read, and whether it physically moves. Build sized scenery rather than relying on a preset name or an image that only looks right from one camera. Related assets keep the existing illustrated cast, colors, portrait projection, depth and local-first workflow.
 
+Select [object material and paint](object_materials.md) to separate surfaces by what they do and where they are. Hex-only definitions continue to work; typed swatches use the native finish without changing the geometry.
+
 For text fixed to a component face or a real wall, see [Three.js surface lettering](three_signage.md). It uses this same measured part and its existing transforms.
 
 ## Choose the smallest real path
@@ -74,7 +76,7 @@ Place it with a world entry such as `"instances":[{"id":"bench_a","component":"w
 
 - The output of the registry is ordinary authored `objects`; no scripts, shader snippets, external assets, expressions, dynamic imports, or internet access. Up to 32 definitions, 24 placements per world, 48 parts per definition, 12 named sockets. Build entirely inside the authored extent. Geometry bounds and anchors are checked, not every polygon contact edge.
 - Models do not automatically become floor support for a pedestrian, shelter/closed-room volume, furniture pose, movable physics body, reflection of an actor, or a door. Use the real terrain/bridge/house/paving/furniture support types for those jobs. If the shot needs a working new sort of structure, implement only the missing support or behavior rather than falsely labelling a mesh.
-- The hand is a reaching IK gesture. It is not a collision engine, two-hand grasp, pickup, or physically triggered mechanism. Use the existing carry/prop/door tracks for ownership and doors, not simultaneous incompatible constraints. A camera shot cannot make a missed or blocked contact work.
+- A gesture alone touches an existing socket; it is not an automatic pickup or mechanism. Use [world interaction](world_interaction.md) for hand-driven pickup/portable objects or a socket-driven rider on a new vehicle. These are separate behavioral contracts, not inferred from a component name or arbitrary physics. A camera shot cannot make missed contact work.
 
 ## Extend other departments deliberately
 

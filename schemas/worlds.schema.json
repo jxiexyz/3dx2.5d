@@ -1551,6 +1551,12 @@
                       "box"
                     ]
                   },
+                  "finish":{"type":"object","additionalProperties":false,"required":["swatch"],
+                    "properties":{
+                      "swatch":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,48}$"},
+                      "strength":{"type":"number","minimum":0,"maximum":1},
+                      "night_finish":{"type":"boolean"}
+                    }},
                   "color": {
                     "type": "string",
                     "pattern": "^#[0-9a-fA-F]{6}$"

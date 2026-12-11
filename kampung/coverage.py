@@ -117,7 +117,7 @@ def audit(project,cast,worlds,treatment,schedule=(),beats=()):
             bmap[ev["shot"]].append(dict(id=b["id"],channel=b["channel"],target=ev.get("target",{})))
     reports=[]; issues=[]; registry={}; stages={}; front=[]; turns=[]
     from .hand_continuity import Track
-    props=Track(treatment,fps,worlds) if treatment.get("continuity",{}).get("props") else None
+    props=Track(treatment,fps,worlds,cast) if treatment.get("continuity",{}).get("props") else None
     previous=None
     def note(shot,code,msg,severity="review"):
         issues.append(dict(shot=shot["id"],code=code,message=msg,severity=severity))

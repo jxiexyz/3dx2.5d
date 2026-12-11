@@ -8,6 +8,7 @@ from .motion import ease
 BLEND=.22
 CONTACT_TOLERANCE=.018
 MAX_TRAVEL=2.2
+FOLLOW_BLEND=.36
 SIDES={'left':0,'right':1}
 
 
@@ -33,9 +34,9 @@ def _pairs(track):
 
 
 class Track:
-    def __init__(self,treat,fps,worlds):
+    def __init__(self,treat,fps,worlds,cast=None):
         from .cut_sound import clock
-        self.fps=fps
+        self.fps=fps;self.cast=cast or {}
         self.index,self.end=clock(treat['shots'],fps)
         self.tracks={}
         for row in treat.get('continuity',{}).get('props',()):
@@ -51,7 +52,13 @@ class Track:
                 raise ValueError(f'{m}: fixed room_anchor dressing cannot also be a carried prop; author a separate world-space movable item')
             if any(p.get('turn') or p.get('offset_keys') for p in ob['parts']):
                 raise ValueError(f'{m}: moving parts are not supported by fixed-grip tracks')
-            grips={i['id']:tuple(i['at']) for i in row['grips']}
+            grips={}
+            for g in row['grips']:
+                if 'socket' in g:
+                    keypoint=ob.get('_component',{}).get('sockets',{}).get(g['socket'])
+                    if not keypoint:raise ValueError(f'{m}: unknown named grip socket {g["socket"]}')
+                    grips[g['id']]=tuple(keypoint['at'])
+                else:grips[g['id']]=tuple(g['at'])
             xyz=[q for p in ob['parts'] for q in composition.source_points(p)]
             if len(grips)!=len(row['grips']) or any(
                 any(g[j]<min(p[j] for p in xyz)-.025 or g[j]>max(p[j] for p in xyz)+.025 for j in range(3))
@@ -77,6 +84,27 @@ class Track:
                     raise ValueError(f'{m}: holder references an unknown grip')
                 keys.append({**k,'frame':absolute,'at':tuple(k['at'])});prev=absolute
             item={**row,'keys':keys,'grips':grips,'object':ob,'frames':[k['frame'] for k in keys]}
+            if row.get('driver')!='hand' and {'carry_height','carry_blend'}&row.keys():
+                raise ValueError(f'{m}: carry height/blend require hand drive')
+            if row.get('driver')=='hand':
+                if not (len(keys) in (2,3) and 'rest' in keys[0] and 'holder' in keys[1]
+                        and (len(keys)==2 or 'rest' in keys[2])):
+                    raise ValueError(f'{m}: hand drive uses rest → one hand → optional rest; use keyed props for handoffs')
+                window=row.get('carry_blend',FOLLOW_BLEND)
+                if (keys[1]['frame']-keys[0]['frame'])/fps<BLEND or (
+                        len(keys)==3 and (keys[2]['frame']-keys[1]['frame'])/fps<window*2.):
+                    raise ValueError(f'{m}: leave room for the reach and release blend')
+                if dist(keys[0]['at'],keys[1]['at'])>1.e-5:
+                    raise ValueError(f'{m}: pickup begins at the same contact on the resting prop')
+                if not all('heading' in a for _,_,s in self.index.values() for a in s['actors']
+                           if a['id']==keys[1]['holder']['actor']):
+                    raise ValueError(f'{m}: hand drive needs explicit heading for the holder')
+                for _,(start,_,shown) in self.index.items():
+                    final=(keys[2]['frame'] if len(keys)==3 else self.end)
+                    if keys[1]['frame']<start<final and shown['world']!=key[0]:
+                        raise ValueError(f'{m}: hand-driven ownership cannot cross into another world')
+                self.tracks[key]=item
+                continue
             for a,b in _pairs(item):
                 shift=dist(a['at'],b['at'])
                 if a.get('holder')!=b.get('holder') and shift>1.e-5:
@@ -96,19 +124,50 @@ class Track:
         i=max(0,bisect_right(row['frames'],n+1.e-6)-1)
         a=row['keys'][i]
         at=a['at']
-        if i+1<len(row['keys']):
+        if row.get('driver')!='hand' and i+1<len(row['keys']):
             b=row['keys'][i+1]
             u=(n-a['frame'])/(b['frame']-a['frame'])
             at=poses.lerp(at,b['at'],ease(u,b.get('ease','smooth')))
         return i,a,at
 
+    def _follow(self,row,actor,shot,world,elapsed,i,a):
+        # Unconstrained pose -> comfortable carry wrist -> verify IK -> move the
+        # actual world component by the inverse contact offset. No camera-space
+        # stamp and no second, conflicting pose solve for the prop.
+        from .camera import Camera
+        from .character_art import joints
+        start=self.index[shot['id']][0]/self.fps
+        local=elapsed-start
+        look=self.cast.get(actor['id'])
+        if not look:raise ValueError(f'{shot["id"]}: hand drive needs the holder cast')
+        c=Camera.at(1080,1920,shot['camera'],local)
+        m,_,_=joints(world,look,actor,local,c)
+        h=m['height']; side=SIDES[a['holder']['hand']]
+        bias=poses.V(poses.V(poses.V(m['chest'],m['f'],.19*h),m['r'],(-1 if side==0 else 1)*.15*h),poses.up(row.get('carry_height',-.15)*h))
+        dest=poses.lerp(m['hands'][side],bias,.98)
+        local_grip=row['grips'][a['holder']['grip']]
+        delta=composition.rotate(*(x*row['object'].get('scale',1.) for x in local_grip),row['object'].get('yaw',0.))
+        at=a['frame']/self.fps
+        weight=ease((elapsed-at)/row.get('carry_blend',FOLLOW_BLEND),'smooth')
+        dest=poses.lerp(poses.V(a['at'],delta),dest,weight)
+        if i+1<len(row['keys']):
+            release=row['keys'][i+1]
+            weight=1.-ease((release['frame']/self.fps-elapsed)/row.get('carry_blend',FOLLOW_BLEND),'smooth')
+            if weight>0.:dest=poses.lerp(dest,poses.V(release['at'],delta),weight)
+        assign(m,h,{side:(dest,1.)})
+        wrist=m['hands'][side]
+        return poses.sub(wrist,delta)
+
     def sample(self,world,shot,elapsed):
         """Return mutable render copies of tracked props and hand constraints in XYZ."""
-        n=elapsed*self.fps; visibility={a['id'] for a in shot['actors']}
+        n=elapsed*self.fps; visibility={a['id']:a for a in shot['actors']}
         out={};hands=defaultdict(dict)
         for (w,id),row in self.tracks.items():
             if w!=world.data['id']:continue
             i,a,at=self._state(row,n)
+            if row.get('driver')=='hand' and 'holder' in a:
+                who=a['holder']['actor']
+                if who in visibility:at=self._follow(row,visibility[who],shot,world,elapsed,i,a)
             obj={**row['object'],'_world_origin':at,'at':(at[0],at[2])}
             out[id]=obj
             limits=row['keys']
@@ -140,13 +199,34 @@ class Track:
         return out,{who:{k:(v[0],v[1]) for k,v in row.items()} for who,row in hands.items()}
 
     def report(self):
-        return [dict(world=w,prop=prop,
+        return [dict(world=w,prop=prop,**({'driver':'hand'} if row.get('driver')=='hand' else {}),
           keys=[dict(shot=k['shot'],frame=k['frame'],at=k['at'],holder=k.get('holder'),support=k.get('rest'))
                 for k in row['keys']]) for (w,prop),row in self.tracks.items()]
 
 
+def _support_clear(world,row,at,stand):
+    """Reject intersection with the two named box tops; not a scene collision sim."""
+    rest=stand.get('rest',{})
+    if rest.get('kind')!='box':return True
+    part_owner=world.objects[rest['id']]
+    support=next(q for q in part_owner['parts'] if q['id']==rest['part'])
+    lo,hi=support['points'];s=part_owner.get('scale',1.)
+    top=composition.transform(world,part_owner,(0.,hi[1],0.))[1]
+    base=at[1]+_z(row['object'])
+    if base>=top-.008:return True
+    item={**row['object'],'_world_origin':at}
+    origin=composition.transform(world,part_owner,(0.,0.,0.))
+    angle=-part_owner.get('yaw',0.)
+    pts=[composition.transform(world,item,q)
+         for p in item['parts'] for q in composition.source_points(p)]
+    bounds=[composition.rotate(x-origin[0],y-origin[1],z-origin[2],angle) for x,y,z in pts]
+    if max(q[1] for q in bounds)<=lo[1]*s+.008:return True
+    return any(max(q[i] for q in bounds)<=lo[i]*s+.008 or min(q[i] for q in bounds)>=hi[i]*s-.008
+               for i in (0,2))
+
+
 def verify(project,cast,worlds,treat):
-    track=Track(treat,project['fps'],worlds) if treat.get('continuity',{}).get('props') else None
+    track=Track(treat,project['fps'],worlds,cast) if treat.get('continuity',{}).get('props') else None
     if track is None:return []
     from .character_art import joints
     from .world import World
@@ -202,6 +282,7 @@ def verify(project,cast,worlds,treat):
                 actors={x['id'] for x in at_shot['actors']}
                 if {old['actor'],new['actor']}-actors or old['grip']==new['grip']:
                     raise ValueError(f'{title}: handoff needs both hand roles staged on the transfer frame and separate grips')
+    continuity={}
     for shot_id,(start,count,s) in track.index.items():
         wid=s['world']
         if wid not in spaces:continue
@@ -217,7 +298,21 @@ def verify(project,cast,worlds,treat):
             t=i/track.fps;elapsed=(start+i)/track.fps
             objects,hands=track.sample(w,s,elapsed)
             for row in timed:
-                _,key,_=track._state(row,start+i)
+                j,key,_=track._state(row,start+i)
+                if row.get('driver')=='hand':
+                    sample=objects[row['prop']]['_world_origin']; old=continuity.get((wid,row['prop']))
+                    if old and old[0]==start+i-1 and dist(old[1],sample)>.10+1.e-6:
+                        raise ValueError(f'contact {shot_id}/{row["prop"]}: hand-driven prop jumps; check path and placement')
+                    continuity[wid,row['prop']]=(start+i,sample)
+                    if 'holder' in key and any(not _support_clear(w,row,sample,k)
+                                               for k in row['keys'] if k.get('rest')):
+                        raise ValueError(f'contact {shot_id}/{row["prop"]}: carried body passes through a named supporting box; raise the hold or clear its edge')
+
+                    if 'holder' in key and start+i==key['frame'] and dist(sample,key['at'])>CONTACT_TOLERANCE:
+                        raise ValueError(f'contact {shot_id}/{row["prop"]}: pickup socket is out of reach')
+                    if j+1<len(row['keys']) and start+i+1==row['keys'][j+1]['frame'] and (
+                            dist(sample,row['keys'][j+1]['at'])>.045):
+                        raise ValueError(f'contact {shot_id}/{row["prop"]}: release socket is out of reach')
                 h=key.get('holder')
                 if h and (h['actor'] not in actors or s.get('pov',{}).get('observer')==h['actor']):
                     raise ValueError(f'contact {shot_id}/{h["actor"]}: held prop needs its actor present, not a hidden POV owner')

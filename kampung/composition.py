@@ -61,6 +61,7 @@ def check_overlays(cast):
 def rotate(x,y,z,angle,axis='y'):
     a=math.radians(angle);c,s=math.cos(a),math.sin(a)
     if axis=='z':return x*c-y*s,x*s+y*c,z
+    if axis=='x':return x,y*c-z*s,y*s+z*c
     return x*c-z*s,y,x*s+z*c
 
 def transform(world,o,pt,part=None,elapsed=0.):

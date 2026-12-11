@@ -27,7 +27,7 @@ class Renderer:
         self.contact=None
         if treatment and treatment.get('continuity',{}).get('props'):
             from .hand_continuity import Track
-            self.contact=Track(treatment,project['fps'],worlds)
+            self.contact=Track(treatment,project['fps'],worlds,cast)
         self.worlds={k:World(w) for k,w in worlds.items()}
         self.focus=getattr(treatment,'focus_plan',None)
         if self.focus is None and any('focus_depth' in s for s in (treatment or {}).get('shots',())):
@@ -37,6 +37,10 @@ class Renderer:
             self.focus=compile_focus(project,cast,self.worlds,treatment,words,caption_schedule)
         self.doors=door.Track(treatment,project['fps'],self.worlds) if treatment and any(w.doors for w in self.worlds.values()) else None
         self.carry=carry.Registry.compile(treatment or {})
+        self.rides=None
+        if treatment and treatment.get('rides'):
+            from .ride import Track as RideTrack
+            self.rides=RideTrack(treatment,project['fps'],worlds,cast)
         if treatment and treatment.get('crowds'):
             from .crowd import LEGACY,group_table
             self.crowds=group_table(self.worlds,treatment,project.get('crowd_art',LEGACY))
@@ -60,6 +64,13 @@ class Renderer:
         world=self.worlds[shot['world']]
         c=shot_view(w,h,shot,t,world,self.cast,elapsed)
         moved,contacts=self.contact.sample(world,shot,elapsed) if self.contact else ({},{})
+        if self.rides:
+            vehicles,shot,wrists=self.rides.sample(world,shot,t,elapsed)
+            moved.update(vehicles)
+            for who,lane in wrists.items():
+                if contacts.get(who,{}).keys() & lane.keys():
+                    raise ValueError(f'{shot["id"]}/{who}: wrist already owned while riding')
+                contacts.setdefault(who,{}).update(lane)
         leaves,held=self.doors.sample(world,shot,elapsed) if self.doors else (
             {k:(q.initial,0.) for k,q in world.doors.items()}, {})
         if held:door.merge(contacts,held,shot)

@@ -119,10 +119,16 @@ def check_export(ep,compiled,project,decode,*,sound_plan=None):
 
 def continuity_summary(project,worlds,treat,bound):
     config=treat.get('continuity',{})
-    if not config:return None
+    if not config and not treat.get('rides'):return None
     from .hand_continuity import Track
-    return dict(props=Track(treat,project['fps'],worlds).report(),
-                cut_sound=bound[0].get('cut_sound',[]) if bound else [])
+    out=dict(props=Track(treat,project['fps'],worlds).report(),
+             cut_sound=bound[0].get('cut_sound',[]) if bound else [])
+    if treat.get('rides'):
+        # The row is already validated by model.load; include data rather than
+        # guessing whether the world went through an actual mounted move.
+        out['rides']=[dict(world=q['world'],object=q['object'],actor=q['actor'],
+                           board=q['board'],mounts=q['mounts']) for q in treat['rides']]
+    return out
 
 def main(argv=None):
     args=build_parser().parse_args(argv)

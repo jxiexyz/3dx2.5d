@@ -3,7 +3,7 @@ from copy import deepcopy
 from math import isfinite
 import json
 
-from . import composition
+from . import composition, object_materials
 
 FILE='components.json'
 MAX_BYTES=1024*1024
@@ -52,7 +52,6 @@ def build(definition,row):
     overrides=row.get('materials',{})
     if extras:=set(overrides)-set(paint):
         raise ValueError(f'{label}.instance: unknown material overrides {", ".join(sorted(extras))}')
-    paint.update(overrides)
     changes=row.get('motion',{})
     if shift:=row.get('shift'):
         if changes:
@@ -66,7 +65,13 @@ def build(definition,row):
     parts=[]
     for p in definition['parts']:
         q=deepcopy(p)
-        q['color']=paint[q.pop('material')]
+        role=q.pop('material');selected=paint[role]
+        if isinstance(selected,dict):
+            try:spec=object_materials.material(selected,overrides.get(role))
+            except ValueError as err:raise ValueError(f'{label}/{role}: {err}') from err
+            q['color']=spec.color
+            q['finish']={k:v for k,v in selected.items() if k!='color'}
+        else:q['color']=overrides.get(role,selected)
         if move:=changes.get(p['id']):
             q.update(deepcopy(move))
             if 'turn' in move and move.get('pivot') is None:
@@ -116,7 +121,7 @@ def resolve(ep,worlds,treatment=None,fps=None):
             out['objects'].append(obj)
             metadata[ident]=dict(component=q['component'],description=spec['description'],
                                  sockets=ids(deepcopy(spec.get('sockets',[])),label+'.sockets'))
-            if w.get('environment',{}).get('material_design'):
+            if w.get('environment',{}).get('material_design') or any(isinstance(m,dict) for m in spec['materials'].values()):
                 metadata[ident]['roles']={part['id']:part['material'] for part in spec['parts']}
             if n is not None and any(k[-1]['t']>n+1e-7 for p in obj['parts']
                     for k in (p.get('turn'),p.get('offset_keys')) if k):
@@ -170,8 +175,12 @@ def inventory(ep):
             if not (info:=obj.get('_component')):continue
             xyz=[composition.transform(world,obj,x,p,0.) for p in obj['parts'] for x in composition.source_points(p)]
             span=[[round(min(l),3),round(max(l),3)] for l in zip(*xyz)]
+            preview=object_materials.report(obj,raw.get('earth_material'))
             items.append(dict(world=raw['id'],id=obj['id'],component=info['component'],
                 bounds_m=dict(zip('xyz',span)),sockets_m={key:socket(world,dict(object=obj['id'],socket=key),0.)
-                                         for key in sorted(info['sockets'])}))
-    return dict(components=[dict(id=k,description=v['description'],parts=len(v['parts'])) for k,v in defs.items()],
+                                         for key in sorted(info['sockets'])},**({'material_review':preview} if preview else {})))
+    one_off=[dict(world=data['id'],id=o['id'],material_review=review)
+             for data in src for o in data.get('objects',()) if o['kind']=='authored'
+             and (review:=object_materials.report(o,data.get('earth_material')))]
+    return dict(**({'authored_finishes':one_off} if one_off else {}),components=[dict(id=k,description=v['description'],parts=len(v['parts'])) for k,v in defs.items()],
                 placements=items,limits='Metric extents and socket positions at episode t=0. Review moving geometry, floor support and occlusion in playback.')

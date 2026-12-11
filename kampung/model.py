@@ -66,7 +66,11 @@ def source_hash(ep):
         if opt.exists() or opt.is_symlink():
             h.update(name.encode()+b"\0"+private_file(ep,name).read_bytes()+b"\0")
     from .environment_materials import contact_digest
-    h.update(contact_digest(json_read(ep/'worlds.json')))
+    raw_worlds=json_read(ep/'worlds.json')
+    h.update(contact_digest(raw_worlds))
+    from .object_materials import contact_digest as native_material_digest
+    local_components=ep/'components.json'
+    h.update(native_material_digest(raw_worlds,json_read(local_components) if local_components.is_file() else {}))
     cast=json_read(ep/'cast.json')
     if any(a.get('illustration',{}).get('version')=='organic_v2' for a in cast):
         h.update(b"kitkampung:organic-illustration-2\0")
@@ -114,6 +118,14 @@ def load(ep):
     project,cast,worlds,treat=vals
     from .components import resolve as resolve_components
     worlds=resolve_components(ep,worlds,treat,project['fps'])
+    from . import object_materials
+    for w in worlds:
+        for o in w.get('objects',()):
+            if o['kind']!='authored':continue
+            for part in o['parts']:
+                if 'finish' in part:
+                    try:object_materials.material(part['finish'])
+                    except ValueError as err:raise ValueError(f'{w["id"]}/{o["id"]}/{part["id"]}: {err}') from err
     project.pop('studio_gate',None)  # Deprecated project marker from older episodes; never rewrite their source.
     karaoke=project.get('caption_style')=='karaoke_3'
     if any('apparition' in a for s in treat['shots'] for a in s['actors']):
@@ -310,6 +322,9 @@ def load(ep):
     if continuity.get('props'):
         from .hand_continuity import verify as verify_contacts
         verify_contacts(project,cast,worlds,treat)
+    if treat.get('rides'):
+        from .ride import verify as verify_rides
+        verify_rides(project,cast,worlds,treat)
     from .gesture import verify as verify_gestures
     verify_gestures(project,cast,worlds,treat)
     compiled_story=None
