@@ -12,6 +12,7 @@ For a strong gust with loose leaves or lightweight paper, see [native wind debri
 For an optional one-take reveal or a held POV redirect, see [continuous camera takes](docs/continuous_take.md).
 For a stable first-person route with a real world-space cone, see [walking flashlight POV](docs/walking_flashlight.md).
 For groups of villagers, a peaceful march or a worried dispersal, see [native background extras](docs/crowd.md).
+For editable in-world phone pages and timed grip cues, see the [Phone Screen Story Kit](docs/phone-screen-kit.md).
 For authored clothing layers, small civilian gear and mixed extras, see [wardrobe and carrying](docs/civilian_wardrobe.md).
 For places that feel used rather than filled, see [functional set construction, world-clock residents and circulation review](docs/lived_set_activity.md).
 For a warung name, painted wall or cloth banner in the actual world, see [Three.js surface lettering](docs/three_signage.md).

@@ -2,6 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "array",
   "$defs": {
+    "phone_primitive":{"oneOf":[{"type":"object","additionalProperties":false,"required":["kind","box","fill"],"properties":{"kind":{"const":"rect"},"box":{"type":"array","minItems":4,"maxItems":4,"prefixItems":[{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4},{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4}]},"fill":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"stroke":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"radius":{"type":"number","minimum":0,"maximum":0.5}}},{"type":"object","additionalProperties":false,"required":["kind","box","text","size","color"],"properties":{"kind":{"const":"text"},"box":{"type":"array","minItems":4,"maxItems":4,"prefixItems":[{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4},{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4}]},"text":{"type":"string","minLength":1,"maxLength":110},"size":{"type":"number","minimum":0.035,"maximum":0.22},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"align":{"enum":["left","center","right"]},"max_lines":{"type":"integer","minimum":1,"maximum":4}}},{"type":"object","additionalProperties":false,"required":["kind","box","name","color"],"properties":{"kind":{"const":"icon"},"box":{"type":"array","minItems":4,"maxItems":4,"prefixItems":[{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4},{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4}]},"name":{"enum":["alert","chat","check","clock","cloud","moon","pin","rain","arrow"]},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}},{"type":"object","additionalProperties":false,"required":["kind","points","width","color"],"properties":{"kind":{"const":"path"},"points":{"type":"array","minItems":2,"maxItems":16,"items":{"type":"array","minItems":2,"maxItems":2,"prefixItems":[{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4}]}},"width":{"type":"number","minimum":0.004,"maximum":0.07},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}}]},
+    "phone_page":{"type":"object","additionalProperties":false,"required":["background","layers"],"properties":{"background":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"layers":{"type":"array","minItems":1,"maxItems":24,"items":{"oneOf":[{"$ref":"#/$defs/phone_primitive"},{"type":"object","additionalProperties":false,"required":["kind","id","box","layers"],"properties":{"kind":{"const":"viewport"},"box":{"type":"array","minItems":4,"maxItems":4,"prefixItems":[{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4},{"type":"number","minimum":0,"maximum":1},{"type":"number","minimum":0,"maximum":4}]},"id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$"},"fill":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"scroll_y":{"type":"number","minimum":0,"maximum":3},"layers":{"type":"array","minItems":1,"maxItems":24,"items":{"$ref":"#/$defs/phone_primitive"}}}}]}}}},
+    "phone_screen":{"oneOf":[{"type":"object","additionalProperties":false,"required":["title","body"],"properties":{"title":{"type":"string","minLength":1,"maxLength":32},"body":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"string","minLength":1,"maxLength":32}}}},{"type":"object","additionalProperties":false,"required":["version","initial","pages"],"properties":{"version":{"const":1},"initial":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$"},"brightness":{"type":"number","minimum":0.35,"maximum":1},"pages":{"type":"object","minProperties":1,"maxProperties":8,"propertyNames":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$"},"additionalProperties":{"$ref":"#/$defs/phone_page"}}}}]},
     "room_anchor": {
       "type":"object","additionalProperties":false,
       "required":["building","purpose"],
@@ -674,31 +677,7 @@
                 "maximum": 0.24
               }
             },
-            "screen": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "title",
-                "body"
-              ],
-              "properties": {
-                "title": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 32
-                },
-                "body": {
-                  "type": "array",
-                  "minItems": 1,
-                  "maxItems": 2,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 32
-                  }
-                }
-              }
-            },
+            "screen": {"$ref":"#/$defs/phone_screen"},
             "shapes": {
               "type": "array",
               "minItems": 1,

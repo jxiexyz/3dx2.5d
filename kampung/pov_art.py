@@ -1,10 +1,10 @@
 """Paint projected forearms and portable evidence; no floating bitmap hands."""
 import math
 import numpy as np
-from PIL import Image,ImageDraw
+from PIL import Image,ImageDraw,ImageEnhance
 from .captions import font
 from .character_art import Tile,mixp,normalized,delta,add,perp
-from . import bilik,bilik_art,rimba_look
+from . import bilik,bilik_art,rimba_look,phone_layout
 from .style import colour,tint
 
 def _skin(design,p):
@@ -49,22 +49,48 @@ def _fit(d,text,px,maxw,minpx):
         rendered=rendered[:-2]+'…'
     return rendered,font(px)
 
-def _display(img,rect,screen):
+def _page_text(dst,screen):
+    w,h=dst.size; d=ImageDraw.Draw(dst)
+    stroke='#314b50';dark='#17282e'
+    title,typ=_fit(d,screen['title'],max(8,round(w*.136)),w*.69,6)
+    d.text((w*.165,h*.29),title,font=typ,fill=dark)
+    for i,line in enumerate(screen['body']):
+        text,typ=_fit(d,line,max(7,round(w*.106)),w*.69,6)
+        d.text((w*.167,h*(.46+i*.131)),text,font=typ,fill=stroke)
+
+
+def _display(img,rect,screen,frame=None):
     l,t,r,b=rect;w=r-l;h=b-t
     if w<30 or h<49:return
     face=Image.new('RGB',(w,h),'#202d36');d=ImageDraw.Draw(face)
     d.rounded_rectangle((0,0,w-1,h-1),radius=max(3,round(w*.085)),fill='#cadad7')
     d.rounded_rectangle((round(w*.11),round(h*.22),round(w*.89),round(h*.76)),
                         radius=max(3,round(w*.045)),fill='#ecf0e3')
-    stroke='#314b50';dark='#17282e'
     d.line((w*.35,h*.11,w*.65,h*.11),fill='#748b89',width=max(1,round(w*.018)))
-    title,typ=_fit(d,screen['title'],max(8,round(w*.136)),w*.69,6)
-    d.text((w*.165,h*.29),title,font=typ,fill=dark)
-    for i,line in enumerate(screen['body']):
-        text,typ=_fit(d,line,max(7,round(w*.106)),w*.69,6)
-        d.text((w*.167,h*(.46+i*.131)),text,font=typ,fill=stroke)
-    d.rounded_rectangle((w*.43,h*.889,w*.57,h*.912),radius=max(1,round(w*.028)),fill='#748885')
+    layout=isinstance(frame,phone_layout.LayoutFrame)
+    if layout:
+        phone_layout.draw(face,frame)
+    elif frame is not None and frame.page.get('reels'):
+        from .phone_reels import draw
+        draw(face,frame.page,frame.age)
+    elif frame is None or frame.progress>=1.:
+        _page_text(face,screen if frame is None else frame.page)
+    else:
+        # Only the panel content scrolls. Viewport, body and grip never move.
+        area=round(w*.125),round(h*.255),round(w*.875),round(h*.748)
+        mw,mh=area[2]-area[0],area[3]-area[1]
+        pane=Image.new('RGBA',(mw,mh))
+        offset=round(mh*frame.progress)*frame.direction
+        for page,dy in ((frame.previous,-offset),(frame.page,frame.direction*mh-offset)):
+            ink=Image.new('RGBA',(w,h))
+            _page_text(ink,page)
+            pane.alpha_composite(ink.crop(area),(0,dy))
+        face.paste(pane,area[:2],pane)
+    if not layout and (frame is None or not frame.page.get('reels')):
+        d.rounded_rectangle((w*.43,h*.889,w*.57,h*.912),radius=max(1,round(w*.028)),fill='#748885')
     mask=Image.new('L',(w,h));ImageDraw.Draw(mask).rounded_rectangle((0,0,w-1,h-1),radius=max(3,round(w*.085)),fill=255)
+    if frame is not None and frame.brightness!=1.:
+        face=ImageEnhance.Brightness(face).enhance(frame.brightness)
     img.paste(face,(l,t),mask)
 
 def card(img,h,p,design):
@@ -96,17 +122,35 @@ def card(img,h,p,design):
     tile.paste()
     if h.item['kind']=='phone':
         screen=(round(x0+width*.083),round(y0+height*.061),round(x1-width*.082),round(y1-height*.053))
-        _display(img,screen,h.item['screen'])
-    # Interlocked fingers in front of the same prop; never traverse the phone text.
-    tuck=Tile(img,[(edge-width*.32,y0+height*.50),(edge+width*.32,y0+height*.96)],width*.06+4)
+        _display(img,screen,h.item['screen'],h.display)
+    # Interlocked fingers stay fixed. Only an authored thumb cue may move
+    # across the lower glass, independently of the grip and phone body.
+    base=(edge+sign*width*.26,y0+height*.926)
+    tip=(edge-sign*width*.183,y0+height*.837)
+    pad=width*.083
+    bounds=[(edge-width*.32,y0+height*.50),(edge+width*.32,y0+height*.96)]
+    if h.touch:
+        l,t,r,b=screen
+        x,y=h.touch.target
+        touch=(l+(r-l)*x,t+(b-t)*y)
+        gain=h.touch.amount
+        base=add(base,(-sign*width*.048,-height*.012),gain)
+        guide=normalized(delta(touch,base))
+        # The rounded drawing extends beyond its endpoint, so position the
+        # pad cap (not the underlying segment joint) at the screen target.
+        pad*=1.-.10*float(h.touch.pressed)
+        touch=add(touch,guide,-pad*.37)
+        tip=mixp(tip,touch,gain)
+        tip=add(tip,(0.,-height*.030),math.sin(gain*math.pi))
+        bounds.extend((base,tip))
+    tuck=Tile(img,bounds,width*.06+4)
     if not tuck.ok:return
     for k in range(2):
         a=(edge+sign*width*.23,y0+height*(.73+k*.103))
         b=(edge-sign*width*.125,y0+height*(.68+k*.103))
         _finger(tuck,a,b,width*(.069-.009*k),skin,lip)
     # Opposing thumb lies below the caption/card area and joins the palm.
-    _finger(tuck,(edge+sign*width*.26,y0+height*.926),
-                (edge-sign*width*.183,y0+height*.837),width*.083,skin,lip)
+    _finger(tuck,base,tip,pad,skin,lip)
     tuck.paste()
 
 def torch(img,h,p,design):

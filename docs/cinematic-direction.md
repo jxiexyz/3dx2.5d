@@ -74,6 +74,48 @@ Example shot field:
 - Another handheld item needs no new renderer if stylized flat art is enough: `kind: "custom"`, `size: [width_m,height_m]`, and normalized `shapes` polygons with their own colors. This covers cards, notes, badges and simple tools. A complex weapon, mechanism, rotating 3D prop or a third-person prop exchange is **not** inferred from these fields. In this demo the hand raises after the POV cut and lowers before leaving; there is no implicit world inventory or rig handover.
 - Preview the before/POV/after cut in sequence. The review checks staged observers, left/right placement, shot timing, selected receiver, line of sight through cabin walls and caption competition at samples. The POV arms are a camera-space illustration with a coherent grip, not full body IK.
 
+### Animate a phone display within one shot
+
+For original layered screens or tab changes, use the [Phone Screen Story Kit](phone-screen-kit.md).
+
+Keep default text on the portable phone in `worlds.json`. On the existing
+`shots[].pov.hands[]` phone grip, add optional `screen_timeline`:
+
+```json
+{
+  "screen_timeline": [
+    {"at":1.0,"title":"Hasil terakhir","body":["Saldo berkurang."],
+     "scroll":{"direction":"up","duration":0.5}},
+    {"at":2.7,"title":"Tagihan listrik","body":["Belum dibayar."],"brightness":0.79}
+  ]
+}
+```
+
+Times are shot seconds, not audio offsets. The initial phone page stays visible
+until its first cue. Omit `scroll` for a direct screen update; `up` and
+`down` move only the card contents inside the same display. A cue leaves a
+short readable interval before the next cue or lowering the grip. Author an
+actual hold for important text. Keep it legible on a phone export and check
+that ordinary captions do not cover the phone. `review` lists the cue start
+frames, supplied times, and scroll ends.
+
+`brightness` adjusts only the display (`0.35–1.0`, default `1`); it does
+not light the 3D room or add bloom. The phone still uses the stock projected
+grip and layer ordering, not a 3D occlusion or touchscreen simulation. No app,
+website, network, or automatic interaction is loaded. Use short, fictional
+text; this does not animate a finger tap. Older scenes are unchanged until
+a timeline is authored. This optional feature is for held-phone shots, not
+the walking flashlight mode.
+
+```sh
+python main.py init --episode phone_proof --renderer threejs
+python -m examples.three_phone_screen --episode phone_proof
+python main.py plan --episode phone_proof
+python main.py review --episode phone_proof
+python main.py contact-sheet --episode phone_proof
+```
+
+
 ## Rehearsal
 
 ```sh
@@ -95,3 +137,23 @@ The silent native demo establishes Raka, reveals a phone message from his physic
 Useful implemented choices are listed above. Automatic story interpretation, automatic semantic cut revision, free camera collision/occlusion for every mesh, optical DOF/rack focus, handheld shake/roll, true overhead/aerial/crane rigs, cloth/hand contact physics and all genre-specific examples from the larger brief are not claimed as complete. Use manual keys and edit grounded on the story where appropriate; don't invent unsupported fields or call the renderer a 3D physics system.
 
 For a second working rehearsal using two different people and a forest setting, run `main.py init --episode arah_bambu` and `python -m examples.direction_lab --episode arah_bambu`, then the normal review/master flow. It renders a two-shot, a real over-shoulder setup and a restrained dolly zoom; review records the physical camera move and varying lens.
+
+### Passive illustrated reels for fictional device props
+
+A held-phone timeline cue may optionally use `reels.columns`: three drawn
+columns of 4–12 stock symbols, each with `start` (zero-based strip index),
+`cells` (distance in cells), and `stop` (seconds since that cue). For a
+stationary column use `cells: 0, stop: 0`. Ease, hold and final phase are
+deterministic; check a stable final image before changing the text. A later
+cue can hold the end symbols using `(start + cells) % len(strip)` as its
+stationary start. The first body line is the label and the optional second is
+a short consequence. This is a
+noninteractive film prop, not an app, a live service, or an outcome simulator.
+
+A held-phone display cue can stage the same timestamp as one visible thumb
+press using `tap: { "target": [0.47, 0.715], "approach": 0.415,
+"hold": 0.084, "release": 0.334 }`. The target is normalized to the phone
+glass. Keep it reachable on the lower screen from the authored side. The
+attached thumb approaches, meets the target at the cue, then retracts; palm,
+bezel and other fingers keep their grip. This is directed animation, not
+device interaction. Check it from the actual clip, not just a time chart.

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import math
 from .camera import Camera
-from . import bilik,facing,timber
+from . import bilik,facing,timber,phone_screen,phone_layout
 from .motion import ease,clamp
 
 def viewer(shot):
@@ -32,6 +32,8 @@ def portable(world_spec):
     if any(i['id'] in out for i in world_spec.get('objects',[])):
         raise ValueError(f"{world_spec['id']}: handheld and fixed object IDs must differ")
     for spec in out.values():
+        if spec['kind']=='phone' and phone_layout.phone_layout(spec['screen']):
+            phone_layout.verify_pages(spec['screen'],spec['id'])
         for part in spec.get('shapes',[]):
             p=part['points']
             area=abs(sum(x*v-u*y for (x,y),(u,v) in zip(p,p[1:]+p[:1])))*.5
@@ -95,6 +97,8 @@ class Hold:
     visible:float
     c:Camera
     stage:Camera|None=None
+    display:phone_screen.DisplayFrame|phone_layout.LayoutFrame|None=None
+    touch:phone_screen.TouchFrame|None=None
 
     def point(self,dx,dy,dz=0.):
         return _world(self.stage or self.c,self.center[0]+dx,self.center[1]+dy,self.center[2]+dz)
@@ -126,7 +130,11 @@ def hands(shot,c,t,world,grip=None):
             _,aim=wall_point(world,h['beam'])
             d=math.dist(origin,aim)
             if d>.23:origin=tuple(a+(b-a)*.176/d for a,b in zip(origin,aim))
-        holds.append(Hold(h['side'],item,h,(x,y,z),origin,aim,a,c,grip))
+        keys=h.get('screen_timeline',())
+        screen=item.get('screen')
+        display=phone_screen.sample(screen,keys,t) if screen and (keys or phone_layout.phone_layout(screen)) else None
+        touch=phone_screen.touch_frame(keys,t) if keys else None
+        holds.append(Hold(h['side'],item,h,(x,y,z),origin,aim,a,c,grip,display,touch))
     return sorted(holds,key=lambda q:q.center[2],reverse=True)
 
 def lights(holds,world,leaves=None):
@@ -163,6 +171,7 @@ def verify(s,w,cast,fps,elapsed=0.):
         duration=round(s['duration']*fps)/fps
         if not 0<=start<end<=duration+.018 or end-start<.28:
             raise ValueError(f"{s['id']}: handheld show interval must fit the shot and last 0.28 s")
+        phone_screen.verify(h,obj,s,fps,start,end)
         if h.get('beam'):
             if obj['kind']!='flashlight':raise ValueError(f"{s['id']}: only a flashlight can have a beam")
             wall_point(w,h['beam'])
@@ -247,7 +256,8 @@ def audit(project,cast,worlds,treat,elapsed=0.):
             if text:say('POV_PHONE_CAPTION','Phone competes with the burned caption band: '+', '.join(sorted(text)))
             records.append(dict(shot=s['id'],observer=p['observer'],intent=p['intent'],first_sample_eye=start_eye,
                                 **({'walking':motion} if motion else {}),
-                                items=[{'id':h['item'],'hand':h['side'],'beam_receiver':h.get('beam',{}).get('building')}
+                                items=[{'id':h['item'],'hand':h['side'],'beam_receiver':h.get('beam',{}).get('building'),
+                                        **({'display_cues':phone_screen.review(h,fps)} if 'screen_timeline' in h else {})}
                                        for h in p.get('hands',[])],
                                 limit='Hand and beam occlusion check uses solid cabin walls; review silhouettes and physical handoffs in pictures.'))
         prev=s;elapsed+=round(s['duration']*fps)/fps
